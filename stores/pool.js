@@ -10,6 +10,7 @@ import {
   depositAccountFromSurplus,
   transferBudgetOut,
   transferBudgetIn,
+  listBudgetTransfers,
   depositWishFromSavings,
   withdrawWishToSurplus,
   withdrawWishToAccount,
@@ -108,14 +109,19 @@ export async function depositAccountFromSurplusAction(accountId, amountYuan, not
  * 月/年维度：把期间池预算转出到存款池/心愿/账户（扣期间池剩余、加目标）。
  * amountYuan 为「元」；上限=期间池剩余（后端校验）。返回 { remaining_after, moved_out_after }。
  */
-export async function transferBudgetOutAction(periodType, periodKey, targetType, targetId, amountYuan, note = '') {
+// 生成幂等键：同一笔操作意图在重试时复用，避免网络超时后重复入账
+function newIdemKey() {
+  return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`
+}
+
+export async function transferBudgetOutAction(periodType, periodKey, targetType, targetId, amountYuan, note = '', idemKey) {
   ENSURE_LOGGED_IN()
   try {
     const amountFen = yuanToFen(amountYuan)
     const res = await transferBudgetOut({
       period_type: periodType, period_key: periodKey,
       target_type: targetType, target_id: targetId || null,
-      amount: amountFen, note
+      amount: amountFen, note, idem_key: idemKey || newIdemKey()
     })
     await Promise.all([loadSavingsPoolAfter(res), loadAssetAccounts()])
     return res
@@ -129,20 +135,31 @@ export async function transferBudgetOutAction(periodType, periodKey, targetType,
  * 月/年维度：把转出去的钱从存款池/心愿/账户取回预算（movedOut 减少、池剩余恢复）。
  * 上限=本期已转出净额（后端校验）。
  */
-export async function transferBudgetInAction(periodType, periodKey, sourceType, sourceId, amountYuan, note = '') {
+export async function transferBudgetInAction(periodType, periodKey, sourceType, sourceId, amountYuan, note = '', idemKey) {
   ENSURE_LOGGED_IN()
   try {
     const amountFen = yuanToFen(amountYuan)
     const res = await transferBudgetIn({
       period_type: periodType, period_key: periodKey,
       source_type: sourceType, source_id: sourceId || null,
-      amount: amountFen, note
+      amount: amountFen, note, idem_key: idemKey || newIdemKey()
     })
     await Promise.all([loadSavingsPoolAfter(res), loadAssetAccounts()])
     return res
   } catch (err) {
     state.lastError = err?.message || 'transfer budget failed'
     throw err
+  }
+}
+
+/** 查询期间(月/年)预算转出/取回流水（结余与分配历史页用） */
+export async function loadBudgetTransfersAction(periodType, periodKey) {
+  if (!state.uid) return []
+  try {
+    return await listBudgetTransfers(periodType, periodKey)
+  } catch (err) {
+    console.error('[store] 读取预算转出记录失败', err)
+    return []
   }
 }
 

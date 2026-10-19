@@ -1,5 +1,5 @@
 <template>
-  <view class="tab-bar" :data-cmp="'TabBar'">
+  <view v-if="isVisible" class="tab-bar" :data-cmp="'TabBar'">
     <view class="tab-pill">
       <view
         v-for="(tab, index) in tabs"

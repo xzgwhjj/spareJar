@@ -25,6 +25,7 @@ import {
 } from './core/api.js'
 import { computeDayBaseLimit } from '@/utils/limitEngine.js'
 import { todayDateKey } from '@/utils/date.js'
+import { formatFen } from '@/utils/money.js'
 import { updateUser as apiUpdateUser } from '@/api/sparejar.js'
 
 // ---- 业务域 action / computed 汇聚（对外保留具名导出，页面侧解构无感）----
@@ -161,6 +162,77 @@ export const yearPoolFen = computed(
 export const yearConsumedFen = computed(
   () => (state.dashboard.settlement && state.dashboard.settlement.year_consumed_fen) || 0
 )
+// 期间池剩余（单一来源，BudgetGaugeCard / SurplusBanner / surplus-alloc 共用）：
+// 池 − 已花 − 已转出；优先用日结结算字段，缺失时兜底 池−已花
+export const monthPoolRemainingFen = computed(() => {
+  const s = state.dashboard.settlement
+  return s && s.month_pool_remaining_fen != null
+    ? s.month_pool_remaining_fen
+    : Math.max(0, monthPoolFen.value - monthConsumedFen.value)
+})
+export const yearPoolRemainingFen = computed(() => {
+  const s = state.dashboard.settlement
+  return s && s.year_pool_remaining_fen != null
+    ? s.year_pool_remaining_fen
+    : Math.max(0, yearPoolFen.value - yearConsumedFen.value)
+})
+// 期间已转出（离开预算，供池进度条体现“转出”占用）
+export const monthPoolMovedOutFen = computed(
+  () => (state.dashboard.settlement && state.dashboard.settlement.month_moved_out_fen) || 0
+)
+export const yearPoolMovedOutFen = computed(
+  () => (state.dashboard.settlement && state.dashboard.settlement.year_moved_out_fen) || 0
+)
+// 本月剩余天数（含今天），用于日节奏
+export const remainingDaysInMonth = computed(() => {
+  const dk = todayDateKey()
+  const y = parseInt(dk.slice(0, 4), 10)
+  const m = parseInt(dk.slice(5, 7), 10)
+  const dayNum = parseInt(dk.slice(8, 10), 10)
+  const days = new Date(y, m, 0).getDate()
+  return Math.max(1, days - dayNum + 1)
+})
+/**
+ * 池展示（单一来源，SurplusBanner / surplus-alloc 共用，口径与 BudgetGaugeCard 池条一致）：
+ * 月/年 = 期间池剩余（池−已花−已转出）；日 = 滚存累积。
+ * 返回 { title, main, mainFen, sub, paceFen, remainingDays }。
+ */
+export const poolDisplay = computed(() => {
+  const dim = state.settings ? (state.settings.limit_dim || 'day') : 'day'
+  if (dim === 'month') {
+    const remaining = monthPoolRemainingFen.value
+    const remainingDays = remainingDaysInMonth.value
+    const pace = Math.floor(remaining / remainingDays)
+    return {
+      title: '本月池剩余',
+      main: formatFen(remaining),
+      mainFen: remaining,
+      paceFen: pace,
+      remainingDays,
+      sub: `已花 ¥${formatFen(monthConsumedFen.value)} · 剩 ${remainingDays} 天 ≈ ¥${formatFen(pace)}/天`,
+    }
+  }
+  if (dim === 'year') {
+    const remaining = yearPoolRemainingFen.value
+    return {
+      title: '本年池剩余',
+      main: formatFen(remaining),
+      mainFen: remaining,
+      paceFen: 0,
+      remainingDays: 0,
+      sub: `已花 ¥${formatFen(yearConsumedFen.value)} / 池 ¥${formatFen(yearPoolFen.value)}`,
+    }
+  }
+  const roll = pendingRolloverFen.value || 0
+  return {
+    title: '滚存累积',
+    main: formatFen(roll),
+    mainFen: roll,
+    paceFen: 0,
+    remainingDays: 0,
+    sub: `今日可用 ¥${formatFen((dailyLimitFen.value || 0) + roll)} = 日限额 ¥${formatFen(dailyLimitFen.value || 0)} + 滚存 ¥${formatFen(roll)}`,
+  }
+})
 // 超额判定口径与后端 recalculateDailySettlement 对齐：
 // 日维度 = 当日花费 > 当日 base_limit+滚存；
 // 月/年维度 = 父池(月/年)是否突破（由后端日结统一判定，单日超节奏不记失败）。
@@ -269,8 +341,21 @@ export async function loadPendingAllocationAction() {
   }
 }
 
-/** 待分配结余金额（分）：Banner 与盈余分配页共用，保证两处一致 */
-export const pendingSurplusFen = computed(() => state.pendingAllocation?.surplus ?? 0)
+/**
+ * 昨日结余金额（分）：Banner 与盈余分配页共用，保证两处一致。
+ * 单一来源 = 昨日结算快照 yesterdaySettlement.surplus（昨天当天节奏未花完的部分，稳定历史值）。
+ * - 月/年维度：结余已归入月池/年池，是历史事实，无论 allocation_status 都展示；
+ * - 日维度：仅当昨日仍 pending（未滚存/未转出）时展示，分配后清零。
+ * 说明：不使用 getPendingAllocation——它取“最近一条 pending”，可能取到“今天”的在途结算
+ * （surplus 随当天节奏浮动），并非昨日结余。
+ */
+export const pendingSurplusFen = computed(() => {
+  const dim = (state.settings && state.settings.limit_dim) || 'day'
+  const y = state.dashboard.yesterdaySettlement
+  if (!y || (y.surplus || 0) <= 0) return 0
+  if (dim !== 'day' || y.allocation_status === 'pending') return y.surplus
+  return 0
+})
 /** 是否存在待分配结余 */
 export const hasPendingAllocation = computed(() => !!state.pendingAllocation)
 
@@ -341,6 +426,7 @@ export function useUserStore() {
     depositAccountFromSurplusAction: pool.depositAccountFromSurplusAction,
     transferBudgetOutAction: pool.transferBudgetOutAction,
     transferBudgetInAction: pool.transferBudgetInAction,
+    loadBudgetTransfersAction: pool.loadBudgetTransfersAction,
     depositWishFromSavingsAction: pool.depositWishFromSavingsAction,
     withdrawWishToSurplusAction: pool.withdrawWishToSurplusAction,
     withdrawWishToAccountAction: pool.withdrawWishToAccountAction,
@@ -416,6 +502,12 @@ export function useUserStore() {
     monthConsumedFen,
     yearPoolFen,
     yearConsumedFen,
+    monthPoolRemainingFen,
+    yearPoolRemainingFen,
+    monthPoolMovedOutFen,
+    yearPoolMovedOutFen,
+    poolDisplay,
+    remainingDaysInMonth,
     isOverLimit,
     onboardingDone,
     onboardingStep,

@@ -63,8 +63,10 @@ async function listSurplusAllocations(userId) {
 
 async function getPendingAllocation(userId) {
   const db = getDb()
+  // 只取“已完成日”的待分配结余：排除今天的在途结算（其 surplus 随当天节奏浮动，不是昨日结余）
+  const today = formatDateKey()
   const res = await db.collection('daily_settlements')
-    .where({ user_id: userId, allocation_status: 'pending', surplus: db.command.gt(0) })
+    .where({ user_id: userId, allocation_status: 'pending', surplus: db.command.gt(0), date_key: db.command.lt(today) })
     .orderBy('date_key', 'desc')
     .limit(1)
     .get()

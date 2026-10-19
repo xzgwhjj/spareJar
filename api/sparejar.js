@@ -141,6 +141,7 @@ export const ACTIONS = Object.freeze({
   DEPOSIT_ACCOUNT_FROM_SURPLUS: 'depositAccountFromSurplus',
   TRANSFER_BUDGET_OUT: 'transferBudgetOut',
   TRANSFER_BUDGET_IN: 'transferBudgetIn',
+  LIST_BUDGET_TRANSFERS: 'listBudgetTransfers',
   WITHDRAW_WISH_TO_SURPLUS: 'withdrawWishToSurplus',
   WITHDRAW_WISH_TO_ACCOUNT: 'withdrawWishToAccount',
   WITHDRAW_WISH_TO_SAVINGS: 'withdrawWishToSavings',
@@ -983,6 +984,11 @@ export function transferBudgetOut(payload) {
 /** 月/年维度：把转出去的钱从存款池/心愿/账户取回预算。payload: {period_type,period_key,source_type,source_id,amount,note} */
 export function transferBudgetIn(payload) {
   return callSparejar(ACTIONS.TRANSFER_BUDGET_IN, payload)
+}
+
+/** 查询期间(月/年)预算转出/取回流水。返回 budget_transfer_logs 数组。 */
+export function listBudgetTransfers(periodType, periodKey, limit = 100) {
+  return callSparejar(ACTIONS.LIST_BUDGET_TRANSFERS, { period_type: periodType, period_key: periodKey, limit })
 }
 
 /** 从通用存款池转入心愿。amount 为「分」。 */

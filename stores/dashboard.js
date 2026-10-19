@@ -86,7 +86,8 @@ export async function refreshTodayDashboard(force = false) {
         })
       }
       const res = await settlementPromise
-      settlement = (res && (res.settlement || res.data?.settlement)) || null
+      // recalculateDailySettlement 返回的是扁平 doc（{...doc, ...}），既可能带 .settlement 外层也可能是 doc 本身，两种都兼容
+      settlement = (res && (res.settlement || res.data?.settlement || res)) || null
     } catch (err) {
       console.warn('[dashboard] 日结失败，尝试重算', err)
       const rec = await recalculateSettlement(todayDateKey())
@@ -98,7 +99,7 @@ export async function refreshTodayDashboard(force = false) {
 
     state.dashboard.settlement = settlement
     state.dashboard.dateKey = todayDateKey()
-    state.dashboard.yesterdaySettlement = rows[0]?.yesterday_settlement || null
+    state.dashboard.yesterdaySettlement = rows[0]?.yesterdaySettlement || null
     state.dashboard.transactions = Array.isArray(rows[0]?.transactions) ? rows[0].transactions : []
     state.dashboard.loadedAt = Date.now()
     // 日结可能触发 pending 提升（limit_dim / 限额变更）：促销在云函数 recalculateDailySettlement 内完成，

@@ -290,7 +290,8 @@ exports.main = async (event, context) => {
           target_type: data.target_type,
           target_id: data.target_id,
           amount: data.amount,
-          note: data.note
+          note: data.note,
+          idem_key: data.idem_key
         }))
 
       case 'transferBudgetIn':
@@ -303,8 +304,13 @@ exports.main = async (event, context) => {
           source_type: data.source_type,
           source_id: data.source_id,
           amount: data.amount,
-          note: data.note
+          note: data.note,
+          idem_key: data.idem_key
         }))
+
+      case 'listBudgetTransfers':
+        // period_type / period_key 可选：不传则返回该用户全部流水
+        return ok(await dbApi.listBudgetTransfers(userId, data.period_type, data.period_key, data.limit))
 
       case 'applySurplusPoolChange':
         return ok({

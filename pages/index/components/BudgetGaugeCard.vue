@@ -42,7 +42,7 @@
     <!-- 罐体 + 悬浮 HUD -->
     <view class="jar-hud-area">
       <!-- 存钱罐 SVG -->
-      <view class="jar-wrapper">
+      <view class="jar-wrapper" :style="jarStyle" v-if="false">
         <SavingsJar
           :pct="pct"
           :is-over="isOver"
@@ -99,46 +99,36 @@
               >= 总限额 ¥{{ totalDailyLimitText }}</text
             >
           </view>
-          <view class="hud-bar" :class="{ 'over-bar': isOver, 'loop-bar': !hasLimit }">
-            <!-- 循环模式下的粒子拖尾光点（已设限额时隐藏） -->
-            <view v-if="!hasLimit" class="bar-head" />
-            <view
-              class="bar-grow-inner"
-              :style="{
-                width: hasLimit ? spentPct * 100 + '%' : null,
-                background: isOver
-                  ? 'linear-gradient(90deg,#ffb3b3,#ff6b6b)'
-                  : 'linear-gradient(90deg,#89e59c,#25cc5d)',
-              }"
-            />
+          <!-- 日维度进度：名称 | 细轨道 + 粗填充 | 百分比 -->
+          <view class="gauge-row" :class="{ 'is-over': isOver }">
+            <text class="gauge-row-name">今日</text>
+            <view class="gauge-track" :class="{ 'loop-bar': !hasLimit }">
+              <!-- 循环模式下的粒子拖尾光点（已设限额时隐藏） -->
+              <view v-if="!hasLimit" class="bar-head" />
+              <view class="gauge-fill" :style="dayFillStyle" />
+            </view>
+            <text class="gauge-row-pct">{{
+              hasLimit ? Math.round(spentPct * 100) + "%" : "—"
+            }}</text>
           </view>
-          <!-- 月/年维度次级池进度（日维度不显示）：日条之下叠一层月/年池进度 -->
-          <view
-            v-if="poolBar.show"
-            class="hud-bar pool-bar"
-            :class="{ 'over-bar': poolBar.breached }"
-          >
-            <view
-              class="bar-grow-inner"
-              :style="{
-                width: poolBar.pct * 100 + '%',
-                background: poolBar.breached
-                  ? 'linear-gradient(90deg,#ffb3b3,#ff6b6b)'
-                  : poolBar.gradient,
-              }"
-            />
-          </view>
-          <view
-            v-if="poolBar.show"
-            class="pool-bar-label"
-            :style="{ color: poolBar.breached ? '#ff6b6b' : poolBar.color }"
-          >
-            <text
-              >{{ poolBar.label }} 已用 ¥{{ poolBar.consumedText }} / ¥{{
-                poolBar.poolText
-              }}</text
+
+          <!-- 月/年维度次级池进度（日维度不显示） -->
+          <template v-if="poolBar.show">
+            <view class="gauge-row" :class="{ 'is-over': poolBar.breached }">
+              <text class="gauge-row-name">{{ poolBar.label }}</text>
+              <view class="gauge-track">
+                <view class="gauge-fill" :style="poolFillStyle" />
+              </view>
+              <text class="gauge-row-pct">{{ Math.round(poolBar.pct * 100) + "%" }}</text>
+            </view>
+            <text class="gauge-row-note"
+              >已用 ¥{{ poolBar.consumedText
+              }}<template v-if="poolBar.movedOutText">
+                · 转出 ¥{{ poolBar.movedOutText }}</template
+              >
+              / ¥{{ poolBar.poolText }}</text
             >
-          </view>
+          </template>
         </view>
       </view>
     </view>
@@ -166,7 +156,7 @@
 </template>
 
 <script setup>
-import { computed, ref } from "vue";
+import { computed, ref, watch, nextTick, getCurrentInstance, onMounted } from "vue";
 import { onHide, onUnload } from "@dcloudio/uni-app";
 import SavingsJar from "./SavingsJar.vue";
 import { useUserStore } from "@/stores/user.js";
@@ -190,6 +180,8 @@ const {
   monthConsumedFen,
   yearPoolFen,
   yearConsumedFen,
+  monthPoolMovedOutFen,
+  yearPoolMovedOutFen,
   isOverLimit,
   checkLoggedIn,
 } = useUserStore();
@@ -290,6 +282,7 @@ const poolBar = computed(() => {
   const dim = (state.settings && state.settings.limit_dim) || "day";
   let poolFen = 0;
   let consumedFen = 0;
+  let movedOutFen = 0;
   let label = "";
   // 优先用云函数回传的池（含 override/预算感知重平）；缺失时兜底用前端已有的 settings.limit_amount_fen，
   // 避免本地云函数未重新部署时池子一直显示 0（consumed 仍依赖云函数回传，部署后才会增长）。
@@ -297,16 +290,20 @@ const poolBar = computed(() => {
   if (dim === "month") {
     poolFen = monthPoolFen.value || settingsPoolFen;
     consumedFen = monthConsumedFen.value;
-    label = "本月额度";
+    movedOutFen = monthPoolMovedOutFen.value;
+    label = "本月";
   } else if (dim === "year") {
     poolFen = yearPoolFen.value || settingsPoolFen;
     consumedFen = yearConsumedFen.value;
-    label = "本年额度";
+    movedOutFen = yearPoolMovedOutFen.value;
+    label = "本年";
   } else {
     return { show: false };
   }
-  const pct = poolFen > 0 ? Math.min(consumedFen / poolFen, 1) : 0;
-  const breached = poolFen > 0 && consumedFen > poolFen;
+  // 离开池的总额 = 已花 + 已转出（与 surplus-alloc 转出上限同源，保证“池剩余”一致）
+  const goneFen = consumedFen + movedOutFen;
+  const pct = poolFen > 0 ? Math.min(goneFen / poolFen, 1) : 0;
+  const breached = poolFen > 0 && goneFen > poolFen;
   return {
     show: true,
     label,
@@ -314,6 +311,7 @@ const poolBar = computed(() => {
     breached,
     poolText: formatFen(poolFen),
     consumedText: formatFen(consumedFen),
+    movedOutText: movedOutFen > 0 ? formatFen(movedOutFen) : "",
     gradient: DIM_BAR_GRADIENT[dim],
     color: DIM_LABEL_COLOR[dim],
   };
@@ -324,6 +322,83 @@ const cardClass = computed(() =>
     : isYearOver.value
     ? "glass-hero-alert alert-flash alert-year"
     : "glass-hero-alert alert-flash"
+);
+
+// —— 进度条填充样式 ——
+// 进度极低时也要有最小可见长度，否则 1% 只剩一丝几乎看不见；
+// 0% 不给最小长度（保持空轨，表示还没开始花）。
+const BAR_MIN_WIDTH = "100rpx";
+const OVER_GRADIENT = "linear-gradient(90deg,#ffb3b3,#ff6b6b)";
+const OK_GRADIENT = "linear-gradient(90deg,#89e59c,#25cc5d)";
+const dayFillStyle = computed(() => {
+  const pct = hasLimit.value ? spentPct.value : 0;
+  return {
+    width: hasLimit.value ? pct * 100 + "%" : null, // 未设限额(循环模式)交给 CSS 动画
+    minWidth: hasLimit.value && pct > 0 ? BAR_MIN_WIDTH : undefined,
+    background: props.isOver ? OVER_GRADIENT : OK_GRADIENT,
+  };
+});
+const poolFillStyle = computed(() => ({
+  width: poolBar.value.pct * 100 + "%",
+  minWidth: poolBar.value.pct > 0 ? BAR_MIN_WIDTH : undefined,
+  background: poolBar.value.breached ? OVER_GRADIENT : poolBar.value.gradient,
+}));
+
+// —— 罐体 vs 悬浮面板：自适应布局 ——
+// 问题：面板宽度随金额位数在 260~400rpx 间动态变化，罐体固定 540rpx，二者必然重叠；
+//       固定定位下最严重时面板会盖住罐体约 78%，视觉失衡。
+// 策略：实测面板宽度 → 反算罐体 margin-left，使罐体尽量左移（最多出血 40rpx）；
+//       面板足够窄时则与面板保留 24rpx 间距。未测到时由 CSS 兜底定位。
+const JAR_W = 540; // 罐体宽度(rpx)，与 SavingsJar 一致
+const AREA_PAD_L = 16; // .jar-hud-area 的 padding-left(rpx)
+const HUD_GAP = 24; // 罐体与面板的目标间距(rpx)
+const JAR_MIN_LEFT = -40; // 罐体允许的最小左缘(rpx)，负值=允许少量出血
+
+const hudW = ref(0); // 面板实测宽度(rpx)
+const areaW = ref(0); // 容器实测宽度(rpx)
+
+const getWindowWidth = () => {
+  try {
+    const info = uni.getWindowInfo ? uni.getWindowInfo() : uni.getSystemInfoSync();
+    return (info && info.windowWidth) || 375;
+  } catch (e) {
+    return 375;
+  }
+};
+const pxToRpx = (px) => (px * 750) / getWindowWidth();
+
+// 实测容器与面板宽度（面板内容变化时会再次触发）
+const measureLayout = () => {
+  const inst = getCurrentInstance();
+  if (!inst || !inst.proxy) return;
+  uni
+    .createSelectorQuery()
+    .in(inst.proxy)
+    .select(".jar-hud-area")
+    .boundingClientRect((r) => {
+      if (r && r.width) areaW.value = pxToRpx(r.width);
+    })
+    .select(".panel-float")
+    .boundingClientRect((r) => {
+      if (r && r.width) hudW.value = pxToRpx(r.width);
+    })
+    .exec();
+};
+
+// 罐体左缘 = padL + (availW - JAR_W)/2 + marginLeft/2
+//   => marginLeft = 2 * (目标左缘 - padL - (availW - JAR_W)/2)
+const jarStyle = computed(() => {
+  if (!hudW.value || !areaW.value) return {}; // 未测到：用 CSS 兜底
+  const panelLeft = areaW.value - hudW.value; // 面板左缘（相对容器）
+  const left = Math.max(JAR_MIN_LEFT, panelLeft - HUD_GAP - JAR_W);
+  const margin = 2 * (left - AREA_PAD_L - (areaW.value - AREA_PAD_L - JAR_W) / 2);
+  return { marginLeft: `${Math.round(margin)}rpx` };
+});
+
+onMounted(() => nextTick(measureLayout));
+// 面板宽度由这些内容决定 → 变化后重新测量
+watch([hudAmount, hudLabel, poolBar, showAmountTip, showLimitTip], () =>
+  nextTick(measureLayout)
 );
 
 const goLogin = (redirect) =>
@@ -515,7 +590,9 @@ const goLimitSetting = () => {
   .jar-wrapper {
     position: relative;
     z-index: 1;
-    margin-left: -48rpx;
+    // 兜底定位（= 面板最宽 400rpx 时自适应算出的值）：罐体左缘 -40rpx
+    // 实测面板宽度后由 jarStyle 动态覆盖
+    margin-left: -186rpx;
   }
   .jar-limit-text {
     margin-top: 4rpx;
@@ -532,7 +609,7 @@ const goLimitSetting = () => {
     z-index: 10;
     min-width: 260rpx;
     width: auto;
-    max-width: 500rpx;
+    max-width: 400rpx;
     padding: 20rpx 22rpx 16rpx;
     border-radius: 36rpx;
     // 更透的毛玻璃：顶部更亮、底部更透的雾感渐变
@@ -677,78 +754,113 @@ const goLimitSetting = () => {
         display: block;
         margin-bottom: 16rpx;
       }
-      .hud-bar {
-        margin-top: 16rpx;
-        height: 10rpx;
-        border-radius: 6rpx;
-        background: rgba(var(--brand-rgb), 0.14);
-        overflow: hidden;
+      // —— 统一进度条：名称 | 细轨道 + 粗填充 | 百分比 ——
+      .gauge-row {
+        display: flex;
+        align-items: center;
+        gap: 0rpx;
+        margin-top: 20rpx;
 
-        &.over-bar {
-          background: rgba(255, 107, 107, 0.14);
+        // 左：名称（定宽，保证多条进度条对齐）
+        .gauge-row-name {
+          flex-shrink: 0;
+          width: 56rpx;
+          font-size: 24rpx;
+          font-weight: 700;
+          color: $ink-sub;
         }
-        // 未设限额：进度条循环跑动（0%→100%，单次 10s，无限重复）
-        &.loop-bar {
+        // 中：总轨道（细）
+        .gauge-track {
           position: relative;
-          // 呼吸光晕：整条轨道随跑动节奏轻微发光
-          animation: bar-glow-kf 10s ease-in-out infinite;
-          will-change: box-shadow;
+          flex: 1;
+          // 最小长度：迫使悬浮面板撑到 max-width(400rpx)，
+          // 这样轨道恒为 400-44(面板padding)-56(名称)-56(百分比)=244rpx，不再随金额长短变化
+          min-width: 244rpx;
+          height: 16rpx;
+          border-radius: 999rpx;
+          background: rgba(var(--brand-rgb), 0.14);
 
-          .bar-grow-inner {
-            position: relative;
-            transition: none;
-            width: 0;
-            border-radius: 6rpx;
-            // 连续顺滑流动（ease-in-out 首尾柔和、中段匀速）
-            animation: bar-loop-kf 10s ease-in-out infinite;
-            will-change: width, transform;
-            transform-origin: left center;
-            // 液态形变：沿 x 轴轻微拉伸回弹，像被拉动的液柱
-            animation-composition: add;
-          }
-
-          // 粒子拖尾光点：跟随进度头部移动 + 模糊拖尾
-          .bar-head {
+          // 已完成部分：加粗突出（比轨道高 24rpx，垂直居中）
+          .gauge-fill {
             position: absolute;
-            top: 50%;
-            // 居中到进度条头部位置（与 bar-grow-inner 右端重合，交融无边界）
             left: 0;
-            width: 30rpx;
-            height: 30rpx;
-            margin-top: -15rpx;
-            margin-left: -15rpx;
-            border-radius: 50%;
-            // 毛玻璃：半透明白底 + 背景模糊
-            background: rgba(255, 255, 255, 0.32);
-            backdrop-filter: blur(10rpx);
-            -webkit-backdrop-filter: blur(10rpx);
-            // 滤色混合：与下方绿色进度条颜色叠加交融，弱化交界
-            mix-blend-mode: screen;
-            // 多层柔光晕开，边界虚化、无硬边
-            box-shadow: 0 0 10rpx 4rpx rgba(255, 255, 255, 0.55),
-              0 0 22rpx 10rpx rgba(var(--brand-rgb), 0.55),
-              inset 0 0 8rpx 2rpx rgba(255, 255, 255, 0.6);
-            animation: bar-head-kf 10s ease-in-out infinite,
-              bar-pulse-kf 1.6s ease-in-out infinite;
-            will-change: transform, opacity;
+            top: 50%;
+            margin-top: -20rpx;
+            height: 40rpx;
+            border-radius: 999rpx;
+            transition: width 0.8s cubic-bezier(0.34, 1.2, 0.64, 1);
           }
         }
-        .bar-grow-inner {
-          height: 100%;
-          border-radius: 6rpx;
-          transition: width 0.8s cubic-bezier(0.34, 1.2, 0.64, 1);
+        // 右：百分比（定宽右对齐）
+        .gauge-row-pct {
+          flex-shrink: 0;
+          width: 56rpx;
+          text-align: right;
+          font-size: 24rpx;
+          font-weight: 800;
+          color: $brand;
+        }
+        // 超限：轨道与百分比转红
+        &.is-over {
+          .gauge-track {
+            background: rgba(255, 107, 107, 0.14);
+          }
+          .gauge-row-pct {
+            color: #ff6b6b;
+          }
         }
       }
-      // 月/年维度次级池进度条：复用 hud-bar 轨道，仅加间距与文字说明
-      .pool-bar {
-        margin-top: 12rpx;
-      }
-      .pool-bar-label {
-        margin-top: 8rpx;
-        font-size: 24rpx;
+      // 明细脚注（与轨道左缘对齐）
+      .gauge-row-note {
+        display: block;
+        margin: 14rpx 0 0 0rpx;
+        font-size: 22rpx;
         color: $ink-sub;
         font-weight: 500;
-        display: block;
+      }
+
+      // 未设限额：进度条循环跑动（0%→100%，单次 10s，无限重复）
+      .gauge-track.loop-bar {
+        // 呼吸光晕：整条轨道随跑动节奏轻微发光
+        animation: bar-glow-kf 10s ease-in-out infinite;
+        will-change: box-shadow;
+
+        .gauge-fill {
+          transition: none;
+          width: 0;
+          // 连续顺滑流动（ease-in-out 首尾柔和、中段匀速）
+          animation: bar-loop-kf 10s ease-in-out infinite;
+          will-change: width, transform;
+          transform-origin: left center;
+          // 液态形变：沿 x 轴轻微拉伸回弹，像被拉动的液柱
+          animation-composition: add;
+        }
+
+        // 粒子拖尾光点：跟随进度头部移动 + 模糊拖尾
+        .bar-head {
+          position: absolute;
+          top: 50%;
+          // 居中到进度条头部位置（与 gauge-fill 右端重合，交融无边界）
+          left: 0;
+          width: 30rpx;
+          height: 30rpx;
+          margin-top: -15rpx;
+          margin-left: -15rpx;
+          border-radius: 50%;
+          // 毛玻璃：半透明白底 + 背景模糊
+          background: rgba(255, 255, 255, 0.32);
+          backdrop-filter: blur(10rpx);
+          -webkit-backdrop-filter: blur(10rpx);
+          // 滤色混合：与下方绿色进度条颜色叠加交融，弱化交界
+          mix-blend-mode: screen;
+          // 多层柔光晕开，边界虚化、无硬边
+          box-shadow: 0 0 10rpx 4rpx rgba(255, 255, 255, 0.55),
+            0 0 22rpx 10rpx rgba(var(--brand-rgb), 0.55),
+            inset 0 0 8rpx 2rpx rgba(255, 255, 255, 0.6);
+          animation: bar-head-kf 10s ease-in-out infinite,
+            bar-pulse-kf 1.6s ease-in-out infinite;
+          will-change: transform, opacity;
+        }
       }
       // 连续顺滑流动：单条缓动 0%→100%，无分段停顿
       @keyframes bar-loop-kf {

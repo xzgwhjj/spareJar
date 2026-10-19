@@ -25,6 +25,7 @@ export {
   depositAccountFromSurplus,
   transferBudgetOut,
   transferBudgetIn,
+  listBudgetTransfers,
   depositWishFromSavings,
   withdrawWishToSurplus,
   withdrawWishToAccount,

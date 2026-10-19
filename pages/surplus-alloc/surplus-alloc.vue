@@ -3,20 +3,36 @@
     <view class="topbar">
       <view class="back-btn" @tap="goBack"><text>←</text></view>
       <text class="topbar-title">盈余分配</text>
-      <view style="width:36px;" />
+      <view style="width: 72rpx" />
     </view>
 
-    <scroll-view class="page-scroll" scroll-y enhanced :show-scrollbar="false" style="flex:1;">
+    <scroll-view
+      class="page-scroll"
+      scroll-y
+      enhanced
+      :show-scrollbar="false"
+      style="flex: 1"
+    >
       <!-- 待分配结余 -->
-      <view class="glass-hero card-in-1" style="margin:16px;padding:18px;text-align:center;">
+      <view
+        class="glass-hero card-in-1"
+        style="margin: 32rpx; padding: 36rpx; text-align: center"
+      >
         <text class="surplus-label">{{ surplusLabelText }}</text>
-        <text class="surplus-amount" v-if="pending">¥{{ surplusText }}</text>
+        <view v-if="hasSurplus" class="surplus-amount-row">
+          <text class="surplus-cny">¥</text>
+          <text class="surplus-amount">{{ surplusText }}</text>
+        </view>
         <text class="surplus-amount muted" v-else>¥0</text>
-        <text v-if="pending" class="surplus-date">结算日 {{ pending.date_key }}</text>
+        <text v-if="hasSurplus" class="surplus-date">{{ poolDisplay.sub }}</text>
       </view>
 
-      <view v-if="pending" class="glass-mid" style="margin:0 16px 16px;padding:18px;">
-        <text class="section-title">🎯 存入目标</text>
+      <view
+        v-if="hasSurplus"
+        class="glass-mid"
+        style="margin: 0 32rpx 32rpx; padding: 36rpx"
+      >
+        <text class="section-title">存入目标</text>
         <!-- 目标选择：心愿 / 存款池（日维度额外提供滚存次日） -->
         <view class="target-row">
           <view
@@ -26,7 +42,8 @@
             :class="{ active: selectedTarget === t.key }"
             @tap="selectedTarget = t.key"
           >
-            <text class="target-emoji">{{ t.emoji }}</text>
+            <image v-if="t.icon" class="target-icon" :src="t.icon" mode="aspectFit" />
+            <text v-else class="target-emoji">{{ t.emoji }}</text>
             <text class="target-name">{{ t.name }}</text>
           </view>
         </view>
@@ -34,7 +51,11 @@
         <!-- 动态详情：按所选目标展示对应资产列表/信息 -->
         <view v-if="selectedTarget === 'wish'" class="target-detail">
           <view class="picker-field" @tap="openPicker('wish')">
-            <text class="picker-emoji">⭐</text>
+            <image
+              class="picker-icon"
+              :src="cdn('/app_static/images/icon_select_wish.png')"
+              mode="aspectFit"
+            />
             <view class="picker-text">
               <text class="picker-name">{{ currentWishName }}</text>
               <text class="picker-sub">{{ currentWishSub }}</text>
@@ -45,12 +66,18 @@
 
         <view v-else-if="selectedTarget === 'savings_pool'" class="target-detail">
           <text class="detail-title">通用存款池</text>
-          <text class="detail-sub">当前余额 ¥{{ savingsPoolText }}，存入后可存入心愿或取出</text>
+          <text class="detail-sub"
+            >当前余额 ¥{{ savingsPoolText }}，存入后可存入心愿或取出</text
+          >
         </view>
 
         <view v-else-if="selectedTarget === 'account'" class="target-detail">
           <view class="picker-field" @tap="openPicker('account')">
-            <text class="picker-emoji">🏦</text>
+            <image
+              class="picker-icon"
+              :src="cdn('/app_static/images/icon_save_to_account.png')"
+              mode="aspectFit"
+            />
             <view class="picker-text">
               <text class="picker-name">{{ currentAccountName }}</text>
               <text class="picker-sub">{{ currentAccountSub }}</text>
@@ -69,21 +96,43 @@
             <text class="detail-title">存入金额</text>
             <view class="amount-quick">
               <text class="quick-btn" @tap="setAmountMax()">全部</text>
-              <text class="quick-btn" @tap="setAmountHalf()">一半</text>
+              <view class="quick-combo">
+                <input
+                  class="combo-input"
+                  type="number"
+                  :value="percentInput"
+                  @input="onPercentInput"
+                  placeholder="比例"
+                />
+                <text class="combo-unit">%</text>
+                <picker
+                  class="combo-picker"
+                  mode="selector"
+                  :range="percentRange"
+                  :value="percentPickerValue"
+                  @change="onPercentChange"
+                >
+                  <view class="combo-caret-wrap">
+                    <text class="combo-caret">▼</text>
+                  </view>
+                </picker>
+              </view>
             </view>
           </view>
           <view class="amount-input-row">
             <text class="amount-cny">¥</text>
-            <input
-              class="amount-input"
-              type="digit"
-              :value="amountInput"
-              @input="onAmountInput"
+            <num-input
+              v-model="amountInput"
+              :input-style="amountInputStyle"
+              :max="maxYuan"
+              :decimals="2"
               placeholder="0.00"
+              @change="onNumChange"
             />
             <text class="amount-max">/ 可用 ¥{{ maxYuanText }}</text>
           </view>
           <slider
+            :key="sliderKey"
             class="amount-slider"
             :value="amountYuan"
             :min="0"
@@ -92,111 +141,65 @@
             activeColor="#25cc5d"
             backgroundColor="rgba(194,242,200,0.3)"
             blockColor="#25cc5d"
+            @changing="onSliderChanging"
             @change="onSliderChange"
           />
           <text class="amount-remain">本次存入后，结余池仍剩 ¥{{ remainText }}</text>
         </view>
       </view>
 
-      <view v-else class="glass-thin" style="margin:0 16px 16px;padding:24px;text-align:center;">
+      <view
+        v-else
+        class="glass-thin"
+        style="margin: 0 32rpx 32rpx; padding: 48rpx; text-align: center"
+      >
         <text class="empty-text">今日暂无结余待分配</text>
         <text class="empty-sub">省下的钱已自动滚存至累计结余池</text>
       </view>
 
       <!-- 分配历史入口 -->
-      <view class="glass-thin" style="margin:0 16px;padding:14px 18px;display:flex;align-items:center;justify-content:space-between;cursor:pointer;" @tap="goHistory">
-        <text class="history-label">📋 查看分配历史</text>
+      <view
+        class="glass-thin"
+        style="
+          margin: 0 32rpx;
+          padding: 28rpx 36rpx;
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          cursor: pointer;
+        "
+        @tap="goHistory"
+      >
+        <view class="history-label">
+          <image
+            class="history-icon"
+            :src="cdn('/app_static/images/icon_allocate_history.png')"
+            mode="aspectFit"
+          />
+          <text>查看分配历史</text>
+        </view>
         <text class="history-arrow">›</text>
       </view>
 
       <!-- 确认按钮 -->
-      <view v-if="pending" style="padding:20px 16px 30px;">
-        <view class="confirm-btn" :class="{ loading: allocating }" @tap="confirmAlloc">
-          <text>{{ allocating ? '处理中…' : '✅ 确认分配' }}</text>
-        </view>
-      </view>
-
-      <!-- 取回预算（月/年）：把转出去的钱取回期间池 -->
-      <view v-if="!isDayDim && periodMovedOutFen > 0" style="padding:0 16px 30px;">
-        <view class="retrieve-entry" @tap="showRetrieve = !showRetrieve">
-          <text class="retrieve-entry-label">↩ 取回预算</text>
-          <text class="retrieve-entry-sub">本期已转出 ¥{{ movedOutText }}</text>
-          <text class="picker-arrow">{{ showRetrieve ? '▾' : '›' }}</text>
-        </view>
-
-        <view v-if="showRetrieve" class="glass-mid retrieve-panel">
-          <text class="detail-title">从来源取回，增加本期池剩余</text>
-          <view class="target-row">
-            <view
-              v-for="s in retrieveSources"
-              :key="s.key"
-              class="target-item"
-              :class="{ active: retrieveSource === s.key }"
-              @tap="retrieveSource = s.key"
-            >
-              <text class="target-emoji">{{ s.emoji }}</text>
-              <text class="target-name">{{ s.name }}</text>
-            </view>
-          </view>
-
-          <view v-if="retrieveSource === 'wish'" class="target-detail">
-            <view class="picker-field" @tap="openPicker('wish', 'retrieve')">
-              <text class="picker-emoji">⭐</text>
-              <view class="picker-text">
-                <text class="picker-name">{{ currentRetrieveWishName }}</text>
-                <text class="picker-sub">已存 ¥{{ currentRetrieveWish ? formatFen(currentRetrieveWish.saved_amount || 0) : '0' }}</text>
-              </view>
-              <text class="picker-arrow">›</text>
-            </view>
-          </view>
-          <view v-else-if="retrieveSource === 'account'" class="target-detail">
-            <view class="picker-field" @tap="openPicker('account', 'retrieve')">
-              <text class="picker-emoji">🏦</text>
-              <view class="picker-text">
-                <text class="picker-name">{{ currentRetrieveAccountName }}</text>
-                <text class="picker-sub">余额 ¥{{ currentRetrieveAccount ? formatFen(currentRetrieveAccount.current_balance || 0) : '0' }}</text>
-              </view>
-              <text class="picker-arrow">›</text>
-            </view>
-          </view>
-
-          <view class="amount-block">
-            <view class="amount-head">
-              <text class="detail-title">取回金额</text>
-              <view class="amount-quick">
-                <text class="quick-btn" @tap="setRetrieveMax()">全部</text>
-              </view>
-            </view>
-            <view class="amount-input-row">
-              <text class="amount-cny">¥</text>
-              <input class="amount-input" type="digit" :value="retrieveAmountInput" @input="onRetrieveInput" placeholder="0.00" />
-              <text class="amount-max">/ 可取回 ¥{{ retrieveMaxText }}</text>
-            </view>
-            <slider
-              class="amount-slider"
-              :value="retrieveAmountYuan"
-              :min="0"
-              :max="retrieveMaxYuan"
-              :step="1"
-              activeColor="#25cc5d"
-              backgroundColor="rgba(194,242,200,0.3)"
-              blockColor="#25cc5d"
-              @change="onRetrieveSlider"
-            />
-          </view>
-
-          <view class="confirm-btn retrieve-confirm" :class="{ loading: retrieving }" @tap="doRetrieve">
-            <text>{{ retrieving ? '处理中…' : '↩ 确认取回' }}</text>
-          </view>
+      <view v-if="hasSurplus" style="padding: 40rpx 32rpx 60rpx">
+        <view
+          class="confirm-btn"
+          :class="{ loading: allocating, disabled: !canConfirm }"
+          @tap="confirmAlloc"
+        >
+          <text>{{ allocating ? "处理中…" : "确认分配" }}</text>
         </view>
       </view>
     </scroll-view>
-      
+
     <!-- 心愿/账户选择弹窗 -->
     <view v-if="activePicker" class="picker-mask" @tap="closePicker">
       <view class="picker-sheet" @tap.stop>
         <view class="picker-sheet-head">
-          <text class="picker-sheet-title">{{ activePicker === 'wish' ? '选择存入的心愿' : '选择存入的账户' }}</text>
+          <text class="picker-sheet-title">{{
+            activePicker === "wish" ? "选择存入的心愿" : "选择存入的账户"
+          }}</text>
           <text class="picker-sheet-close" @tap="closePicker">✕</text>
         </view>
         <scroll-view class="picker-sheet-list" scroll-y>
@@ -209,10 +212,14 @@
               @tap="pickWish(w)"
             >
               <text class="picker-opt-name">{{ w.name }}</text>
-              <text class="picker-opt-sub">已存 ¥{{ formatFen(w.saved_amount || 0) }}</text>
+              <text class="picker-opt-sub"
+                >已存 ¥{{ formatFen(w.saved_amount || 0) }}</text
+              >
               <text v-if="pickerWishId === w._id" class="picker-opt-check">✓</text>
             </view>
-            <view v-if="!wishes.length" class="picker-empty">暂无心愿，请先到心愿页创建</view>
+            <view v-if="!wishes.length" class="picker-empty"
+              >暂无心愿，请先到心愿页创建</view
+            >
           </template>
           <template v-else>
             <view
@@ -223,10 +230,14 @@
               @tap="pickAccount(a)"
             >
               <text class="picker-opt-name">{{ a.name }}</text>
-              <text class="picker-opt-sub">余额 ¥{{ formatFen(a.current_balance || 0) }}</text>
+              <text class="picker-opt-sub"
+                >余额 ¥{{ formatFen(a.current_balance || 0) }}</text
+              >
               <text v-if="pickerAccountId === a._id" class="picker-opt-check">✓</text>
             </view>
-            <view v-if="!accounts.length" class="picker-empty">暂无资产账户，请先到资产页创建</view>
+            <view v-if="!accounts.length" class="picker-empty"
+              >暂无资产账户，请先到资产页创建</view
+            >
           </template>
         </scroll-view>
       </view>
@@ -234,88 +245,148 @@
 
     <!-- 全局数字键盘（单例）：由 main.js 全局注册 -->
     <amount-keyboard />
-</view>
+  </view>
 </template>
 
 <script setup>
-import { ref, computed, onMounted, watch } from 'vue';
-import { useUserStore } from '@/stores/user.js';
-import { formatFen } from '@/utils/money.js';
-import { todayDateKey } from '@/utils/date.js';
+import { ref, computed, onMounted, watch } from "vue";
+import { useUserStore } from "@/stores/user.js";
+import { formatFen } from "@/utils/money.js";
+import { cdn } from "@/utils/cdn.js";
+import NumInput from "@/components/NumInput.vue";
+import { todayDateKey } from "@/utils/date.js";
 
-const { state, loadWishes, loadSurplusPool, loadAssetAccounts, loadPendingAllocationAction, refreshTodayDashboard, confirmSurplusRolloverAction, depositWishFromSurplusAction, depositSavingsFromSurplusAction, depositAccountFromSurplusAction, transferBudgetOutAction, transferBudgetInAction, monthPoolFen, monthConsumedFen, yearPoolFen, yearConsumedFen, pendingRolloverFen, checkLoggedIn } = useUserStore();
+const {
+  state,
+  loadWishes,
+  loadSurplusPool,
+  loadAssetAccounts,
+  loadPendingAllocationAction,
+  refreshTodayDashboard,
+  confirmSurplusRolloverAction,
+  depositWishFromSurplusAction,
+  depositSavingsFromSurplusAction,
+  depositAccountFromSurplusAction,
+  transferBudgetOutAction,
+  monthPoolRemainingFen,
+  yearPoolRemainingFen,
+  pendingRolloverFen,
+  poolDisplay,
+  checkLoggedIn,
+} = useUserStore();
 
-const pending = computed(() => state.pendingAllocation);
 const wishes = computed(() => (Array.isArray(state.wishes) ? state.wishes : []));
-const surplusText = computed(() => (pending.value ? formatFen(pending.value.surplus) : '0'));
+// 池展示（与 SurplusBanner / BudgetGaugeCard 同源）：月/年=池剩余，日=滚存累积
+const hasSurplus = computed(() => poolDisplay.value.mainFen > 0);
+const surplusText = computed(() => poolDisplay.value.main);
+const yesterdayKey = computed(
+  () =>
+    (state.dashboard.yesterdaySettlement &&
+      state.dashboard.yesterdaySettlement.date_key) ||
+    ""
+);
 
 // 维度感知：日维度可"滚存次日额度"；月/年维度无次日滚入，结余归入月池/年池，仅可转出至存款池/心愿
-const dim = computed(() => (state.settings && state.settings.limit_dim) || 'day');
-const isDayDim = computed(() => dim.value === 'day');
-const poolLabel = computed(() => (dim.value === 'year' ? '年池' : dim.value === 'month' ? '月池' : '次日限额'));
-const surplusLabelText = computed(() =>
-  isDayDim.value
-    ? '昨日结余待确认（24h内选择）'
-    : `昨日结余已归入${poolLabel.value}，可转出至存款池/心愿`
+const dim = computed(() => (state.settings && state.settings.limit_dim) || "day");
+const isDayDim = computed(() => dim.value === "day");
+const poolLabel = computed(() =>
+  dim.value === "year" ? "年池" : dim.value === "month" ? "月池" : "次日限额"
 );
+const surplusLabelText = computed(() => poolDisplay.value.title);
 
 // 可选目标：心愿 / 存款池；日维度额外提供"滚存次日"
 const targets = computed(() => {
   const list = [
-    { key: 'wish', emoji: '⭐', name: '存入心愿' },
-    { key: 'savings_pool', emoji: '💧', name: '存入存款池' },
-    { key: 'account', emoji: '🏦', name: '存入账户' },
+    {
+      key: "wish",
+      icon: cdn("/app_static/images/icon_save_to_wish.png"),
+      name: "存入心愿",
+    },
+    {
+      key: "savings_pool",
+      icon: cdn("/app_static/images/icon_save_to_pool.png"),
+      name: "存入存款池",
+    },
+    {
+      key: "account",
+      icon: cdn("/app_static/images/icon_save_to_account.png"),
+      name: "存入账户",
+    },
   ];
-  if (isDayDim.value) list.push({ key: 'roll_over', emoji: '🔄', name: '滚存次日' });
+  if (isDayDim.value)
+    list.push({
+      key: "roll_over",
+      icon: cdn("/app_static/images/con_rollover_quota.png"),
+      name: "滚存次日",
+    });
   return list;
 });
-const selectedTarget = ref(isDayDim.value ? 'roll_over' : 'savings_pool');
-const selectedWishId = ref('');
-const selectedAccountId = ref('');
+const selectedTarget = ref(isDayDim.value ? "roll_over" : "savings_pool");
+const selectedWishId = ref("");
+const selectedAccountId = ref("");
 const accounts = computed(() => (Array.isArray(state.assets) ? state.assets : []));
 
-// 心愿/账户选择弹窗（transfer=转出区，retrieve=取回区，选中态互相独立）
-const activePicker = ref('');
-const pickerMode = ref('transfer');
-const openPicker = (type, mode = 'transfer') => { activePicker.value = type; pickerMode.value = mode; };
-const closePicker = () => { activePicker.value = ''; };
-const retrieveWishId = ref('');
-const retrieveAccountId = ref('');
-const pickerWishId = computed(() => (pickerMode.value === 'retrieve' ? retrieveWishId.value : selectedWishId.value));
-const pickerAccountId = computed(() => (pickerMode.value === 'retrieve' ? retrieveAccountId.value : selectedAccountId.value));
-const currentWish = computed(() => wishes.value.find((w) => w._id === selectedWishId.value) || null);
-const currentWishName = computed(() => (currentWish.value ? currentWish.value.name : '请选择心愿'));
-const currentWishSub = computed(() => (currentWish.value ? '已存 ¥' + formatFen(currentWish.value.saved_amount || 0) : '点击选择要存入的心愿'));
-const pickWish = (w) => { if (pickerMode.value === 'retrieve') retrieveWishId.value = w._id; else selectedWishId.value = w._id; closePicker(); };
-const currentAccount = computed(() => accounts.value.find((a) => a._id === selectedAccountId.value) || null);
-const currentAccountName = computed(() => (currentAccount.value ? currentAccount.value.name : '请选择账户'));
-const currentAccountSub = computed(() => (currentAccount.value ? '余额 ¥' + formatFen(currentAccount.value.current_balance || 0) : '点击选择要存入的账户'));
-const pickAccount = (a) => { if (pickerMode.value === 'retrieve') retrieveAccountId.value = a._id; else selectedAccountId.value = a._id; closePicker(); };
-// 取回区当前选中
-const currentRetrieveWish = computed(() => wishes.value.find((w) => w._id === retrieveWishId.value) || null);
-const currentRetrieveWishName = computed(() => (currentRetrieveWish.value ? currentRetrieveWish.value.name : '请选择心愿'));
-const currentRetrieveAccount = computed(() => accounts.value.find((a) => a._id === retrieveAccountId.value) || null);
-const currentRetrieveAccountName = computed(() => (currentRetrieveAccount.value ? currentRetrieveAccount.value.name : '请选择账户'));
+// 心愿/账户选择弹窗
+const activePicker = ref("");
+const openPicker = (type) => {
+  activePicker.value = type;
+};
+const closePicker = () => {
+  activePicker.value = "";
+};
+const pickerWishId = computed(() => selectedWishId.value);
+const pickerAccountId = computed(() => selectedAccountId.value);
+const currentWish = computed(
+  () => wishes.value.find((w) => w._id === selectedWishId.value) || null
+);
+const currentWishName = computed(() =>
+  currentWish.value ? currentWish.value.name : "请选择心愿"
+);
+const currentWishSub = computed(() =>
+  currentWish.value
+    ? "已存 ¥" + formatFen(currentWish.value.saved_amount || 0)
+    : "点击选择要存入的心愿"
+);
+const pickWish = (w) => {
+  selectedWishId.value = w._id;
+  closePicker();
+};
+const currentAccount = computed(
+  () => accounts.value.find((a) => a._id === selectedAccountId.value) || null
+);
+const currentAccountName = computed(() =>
+  currentAccount.value ? currentAccount.value.name : "请选择账户"
+);
+const currentAccountSub = computed(() =>
+  currentAccount.value
+    ? "余额 ¥" + formatFen(currentAccount.value.current_balance || 0)
+    : "点击选择要存入的账户"
+);
+const pickAccount = (a) => {
+  selectedAccountId.value = a._id;
+  closePicker();
+};
 // 维度后到纠正：若非日维度却停留在"滚存次日"，改回存款池
 watch(isDayDim, (day) => {
-  if (!day && selectedTarget.value === 'roll_over') selectedTarget.value = 'savings_pool';
+  if (!day && selectedTarget.value === "roll_over") selectedTarget.value = "savings_pool";
 });
 
 // 期间（月/年转出用）
-const periodType = computed(() => (dim.value === 'year' ? 'year' : dim.value === 'month' ? 'month' : null));
+const periodType = computed(() =>
+  dim.value === "year" ? "year" : dim.value === "month" ? "month" : null
+);
 const periodKey = computed(() => {
   const dk = todayDateKey();
-  return dim.value === 'year' ? dk.slice(0, 4) : dim.value === 'month' ? dk.slice(0, 7) : null;
+  return dim.value === "year"
+    ? dk.slice(0, 4)
+    : dim.value === "month"
+    ? dk.slice(0, 7)
+    : null;
 });
-// 期间池剩余（=转出上限）：月/年取池剩余(优先结算字段)，日取滚存P
+// 期间池剩余（=转出上限，与 BudgetGaugeCard 池剩余同源）：月/年取 monthPoolRemainingFen/yearPoolRemainingFen，日取滚存P
 const poolRemainingFen = computed(() => {
-  const s = state.dashboard && state.dashboard.settlement;
-  if (dim.value === 'month') {
-    return (s && s.month_pool_remaining_fen != null) ? s.month_pool_remaining_fen : Math.max(0, (monthPoolFen.value || 0) - (monthConsumedFen.value || 0));
-  }
-  if (dim.value === 'year') {
-    return (s && s.year_pool_remaining_fen != null) ? s.year_pool_remaining_fen : Math.max(0, (yearPoolFen.value || 0) - (yearConsumedFen.value || 0));
-  }
+  if (dim.value === "month") return monthPoolRemainingFen.value;
+  if (dim.value === "year") return yearPoolRemainingFen.value;
   return pendingRolloverFen.value || 0;
 });
 
@@ -324,13 +395,30 @@ const remainingFen = ref(0);
 const maxFen = computed(() => Math.max(0, remainingFen.value));
 const maxYuan = computed(() => Math.floor(maxFen.value / 100));
 const maxYuanText = computed(() => formatFen(maxFen.value));
-const savingsPoolText = computed(() => formatFen((state.savingsPool && state.savingsPool.balance) || 0));
+const savingsPoolText = computed(() =>
+  formatFen((state.savingsPool && state.savingsPool.balance) || 0)
+);
 
 const amountYuan = ref(0);
-const amountInput = ref('');
+const amountInput = ref("");
+// 比例下拉：0% ~ 99%（-1 表示未选择）
+const percentIndex = ref(-1);
+const percentInput = ref("");
 const amountFen = computed(() => Math.round((Number(amountInput.value) || 0) * 100));
-const remainText = computed(() => formatFen(Math.max(0, remainingFen.value - amountFen.value)));
+const remainText = computed(() =>
+  formatFen(Math.max(0, remainingFen.value - amountFen.value))
+);
 
+// 金额输入框样式（透传给 NumInput 的 inline style，保证小程序里稳定生效、不被裁切）
+const amountInputStyle = {
+  flex: 1,
+  fontSize: "60rpx",
+  fontWeight: "900",
+  color: "var(--ink)",
+  height: "auto",
+  minHeight: "110rpx",
+  padding: "26rpx 0",
+};
 const clampAmount = (yuan) => {
   let v = Math.floor(Number(yuan) || 0);
   if (v < 0) v = 0;
@@ -339,103 +427,111 @@ const clampAmount = (yuan) => {
 };
 const setAmountYuan = (yuan) => {
   const v = clampAmount(yuan);
+  percentIndex.value = -1;
+  percentInput.value = "";
   amountYuan.value = v;
-  amountInput.value = v ? String(v) : '';
+  amountInput.value = v ? String(v) : "";
 };
+// 拖动中：只更新显示数字，不动 :value
+// （小程序 slider 在拖动时频繁 setData value 会与原生手势竞争，导致滑块 thumb 停在旧位置）
+const onSliderChanging = (e) => {
+  let v = Math.floor(Number(e.detail.value) || 0);
+  if (v < 0) v = 0;
+  if (v > maxYuan.value) v = maxYuan.value;
+  percentIndex.value = -1;
+  percentInput.value = "";
+  amountInput.value = v ? String(v) : "";
+};
+// 松手：同步滑块位置与数字
 const onSliderChange = (e) => setAmountYuan(e.detail.value);
-const onAmountInput = (e) => setAmountYuan(e.detail.value);
+// 小程序 slider 在手势/编程设值后 thumb 可能不更新；amountYuan 一变就重渲染滑块，保证滑块与数值永远一致
+const sliderKey = ref(0);
+watch(amountYuan, () => {
+  sliderKey.value += 1;
+});
+// 用户输入（NumInput 已清洗/钳制）：同步滑条位置
+const onNumChange = ({ yuan }) => {
+  amountYuan.value = Math.floor(yuan);
+};
 const setAmountMax = () => setAmountYuan(maxYuan.value);
-const setAmountHalf = () => setAmountYuan(Math.floor(maxYuan.value / 2));
+
+const percentRange = Array.from({ length: 100 }, (_, i) => `${i}%`);
+const percentPickerValue = computed(() =>
+  percentIndex.value < 0 ? 0 : percentIndex.value
+);
+const applyPercent = (i) => {
+  setAmountYuan(Math.floor((maxYuan.value * i) / 100));
+  percentIndex.value = i;
+  percentInput.value = String(i);
+};
+// 下拉选择
+const onPercentChange = (e) => applyPercent(Number(e.detail.value) || 0);
+// 手动输入 0~99，超出范围自动收敛到边界值
+const onPercentInput = (e) => {
+  const digits = String(e.detail.value || "").replace(/[^\d]/g, "");
+  if (!digits) {
+    percentIndex.value = -1;
+    percentInput.value = "";
+    return;
+  }
+  const n = Math.min(99, parseInt(digits, 10));
+  applyPercent(n);
+};
 
 // 切换目标时重置金额
 watch(selectedTarget, () => setAmountYuan(0));
 
-// —— 取回预算（月/年）：把转出去的钱从来源取回期间池，恢复池剩余/日节奏 ——
-const showRetrieve = ref(false);
-const retrieveSource = ref('savings_pool');
-const retrieveSources = [
-  { key: 'savings_pool', emoji: '💧', name: '存款池' },
-  { key: 'wish', emoji: '⭐', name: '心愿' },
-  { key: 'account', emoji: '🏦', name: '账户' },
-];
-const periodMovedOutFen = computed(() => {
-  const s = state.dashboard && state.dashboard.settlement;
-  if (!s) return 0;
-  return dim.value === 'year' ? (s.year_moved_out_fen || 0) : (s.month_moved_out_fen || 0);
+// 确认按钮可用性：滚存整笔无需金额；其它需金额>0，且心愿/账户必须已选
+const canConfirm = computed(() => {
+  if (!hasSurplus.value) return false;
+  if (selectedTarget.value === "roll_over") return true;
+  if (amountFen.value <= 0) return false;
+  if (selectedTarget.value === "wish" && !selectedWishId.value) return false;
+  if (selectedTarget.value === "account" && !selectedAccountId.value) return false;
+  return true;
 });
-const movedOutText = computed(() => formatFen(periodMovedOutFen.value));
-const retrieveSourceBalanceFen = computed(() => {
-  if (retrieveSource.value === 'savings_pool') return (state.savingsPool && state.savingsPool.balance) || 0;
-  if (retrieveSource.value === 'wish') { const w = wishes.value.find((x) => x._id === retrieveWishId.value); return w ? (w.saved_amount || 0) : 0; }
-  if (retrieveSource.value === 'account') { const a = accounts.value.find((x) => x._id === retrieveAccountId.value); return a ? (a.current_balance || 0) : 0; }
-  return 0;
-});
-// 可取回上限 = min(来源余额, 本期已转出)
-const retrieveMaxFen = computed(() => Math.max(0, Math.min(retrieveSourceBalanceFen.value, periodMovedOutFen.value)));
-const retrieveMaxYuan = computed(() => Math.floor(retrieveMaxFen.value / 100));
-const retrieveMaxText = computed(() => formatFen(retrieveMaxFen.value));
-const retrieveAmountYuan = ref(0);
-const retrieveAmountInput = ref('');
-const retrieving = ref(false);
-const setRetrieveAmount = (yuan) => {
-  let v = Math.floor(Number(yuan) || 0);
-  if (v < 0) v = 0;
-  if (v > retrieveMaxYuan.value) v = retrieveMaxYuan.value;
-  retrieveAmountYuan.value = v;
-  retrieveAmountInput.value = v ? String(v) : '';
-};
-const onRetrieveSlider = (e) => setRetrieveAmount(e.detail.value);
-const onRetrieveInput = (e) => setRetrieveAmount(e.detail.value);
-const setRetrieveMax = () => setRetrieveAmount(retrieveMaxYuan.value);
-
-const doRetrieve = async () => {
-  if (retrieving.value) return;
-  const amtFen = Math.round((Number(retrieveAmountInput.value) || 0) * 100);
-  if (amtFen <= 0) { uni.showToast({ title: '请输入取回金额', icon: 'none' }); return; }
-  if (amtFen > retrieveMaxFen.value) { uni.showToast({ title: '超过可取回额度', icon: 'none' }); return; }
-  const sourceId = retrieveSource.value === 'wish' ? retrieveWishId.value : retrieveSource.value === 'account' ? retrieveAccountId.value : null;
-  if (retrieveSource.value === 'wish' && !sourceId) { uni.showToast({ title: '请选择心愿', icon: 'none' }); return; }
-  if (retrieveSource.value === 'account' && !sourceId) { uni.showToast({ title: '请选择账户', icon: 'none' }); return; }
-  try {
-    retrieving.value = true;
-    await transferBudgetInAction(periodType.value, periodKey.value, retrieveSource.value, sourceId, amtFen / 100, '预算取回');
-    await refreshTodayDashboard(true);
-    uni.showToast({ title: '取回成功', icon: 'success' });
-    setRetrieveAmount(0);
-  } catch (e) {
-    uni.showToast({ title: (e && e.message) || '取回失败', icon: 'none' });
-  } finally {
-    retrieving.value = false;
-  }
-};
 
 const allocating = ref(false);
 
 const confirmAlloc = async () => {
-  if (!pending.value || allocating.value) return;
+  if (!hasSurplus.value || allocating.value) return;
   try {
     allocating.value = true;
-    if (selectedTarget.value === 'roll_over') {
+    if (selectedTarget.value === "roll_over") {
       // 滚存次日：整笔确认
-      await confirmSurplusRolloverAction('confirm');
+      await confirmSurplusRolloverAction("confirm");
     } else {
       const amtFen = amountFen.value;
-      if (amtFen <= 0) throw new Error('请输入存入金额');
-      if (amtFen > maxFen.value) throw new Error('存入金额不能超过可用结余');
+      if (amtFen <= 0) throw new Error("请输入存入金额");
+      if (amtFen > maxFen.value) throw new Error("存入金额不能超过可用结余");
       const yuan = amtFen / 100;
-      const note = `盈余分配 ${pending.value ? pending.value.date_key : ''}`;
+      const note = `盈余分配 ${yesterdayKey.value}`;
       if (!isDayDim.value) {
         // 月/年：转出期间池预算（离开预算，重算日节奏/结转）
-        const tid = selectedTarget.value === 'wish' ? selectedWishId.value : selectedTarget.value === 'account' ? selectedAccountId.value : null;
-        if (selectedTarget.value === 'wish' && !tid) throw new Error('请选择要存入的心愿');
-        if (selectedTarget.value === 'account' && !tid) throw new Error('请选择要存入的账户');
-        await transferBudgetOutAction(periodType.value, periodKey.value, selectedTarget.value, tid, yuan, note);
+        const tid =
+          selectedTarget.value === "wish"
+            ? selectedWishId.value
+            : selectedTarget.value === "account"
+            ? selectedAccountId.value
+            : null;
+        if (selectedTarget.value === "wish" && !tid)
+          throw new Error("请选择要存入的心愿");
+        if (selectedTarget.value === "account" && !tid)
+          throw new Error("请选择要存入的账户");
+        await transferBudgetOutAction(
+          periodType.value,
+          periodKey.value,
+          selectedTarget.value,
+          tid,
+          yuan,
+          note
+        );
         await refreshTodayDashboard(true);
-      } else if (selectedTarget.value === 'wish') {
-        if (!selectedWishId.value) throw new Error('请选择要存入的心愿');
+      } else if (selectedTarget.value === "wish") {
+        if (!selectedWishId.value) throw new Error("请选择要存入的心愿");
         await depositWishFromSurplusAction(selectedWishId.value, yuan, note);
-      } else if (selectedTarget.value === 'account') {
-        if (!selectedAccountId.value) throw new Error('请选择要存入的账户');
+      } else if (selectedTarget.value === "account") {
+        if (!selectedAccountId.value) throw new Error("请选择要存入的账户");
         await depositAccountFromSurplusAction(selectedAccountId.value, yuan, note);
       } else {
         await depositSavingsFromSurplusAction(yuan, note);
@@ -444,21 +540,21 @@ const confirmAlloc = async () => {
       remainingFen.value = Math.max(0, remainingFen.value - amtFen);
     }
     await Promise.all([loadPendingAllocationAction(), loadWishes(), loadSurplusPool()]);
-    if (selectedTarget.value === 'roll_over' || remainingFen.value <= 0) {
-      uni.showToast({ title: '分配成功', icon: 'success' });
+    if (selectedTarget.value === "roll_over" || remainingFen.value <= 0) {
+      uni.showToast({ title: "分配成功", icon: "success" });
       setTimeout(() => uni.navigateBack(), 500);
     } else {
       setAmountYuan(0);
-      uni.showToast({ title: '已存入，可继续分配剩余', icon: 'success' });
+      uni.showToast({ title: "已存入，可继续分配剩余", icon: "success" });
     }
   } catch (err) {
-    uni.showToast({ title: err.message || '分配失败', icon: 'none' });
+    uni.showToast({ title: err.message || "分配失败", icon: "none" });
   } finally {
     allocating.value = false;
   }
 };
 
-const goHistory = () => uni.navigateTo({ url: '/pages/surplus-history/surplus-history' });
+const goHistory = () => uni.navigateTo({ url: "/pages/surplus-history/surplus-history" });
 const goBack = () => uni.navigateBack();
 
 onMounted(async () => {
@@ -472,109 +568,527 @@ onMounted(async () => {
     return;
   }
   try {
-    await Promise.all([loadPendingAllocationAction(), loadWishes(), loadSurplusPool(), loadAssetAccounts(), refreshTodayDashboard(true)]);
+    await Promise.all([
+      loadPendingAllocationAction(),
+      loadWishes(),
+      loadSurplusPool(),
+      loadAssetAccounts(),
+      refreshTodayDashboard(true),
+    ]);
     remainingFen.value = poolRemainingFen.value;
     setAmountYuan(0);
     if (wishes.value.length) selectedWishId.value = wishes.value[0]._id;
     if (accounts.value.length) selectedAccountId.value = accounts.value[0]._id;
-    if (wishes.value.length) retrieveWishId.value = wishes.value[0]._id;
-    if (accounts.value.length) retrieveAccountId.value = accounts.value[0]._id;
   } catch (err) {
-    console.error('[surplus-alloc] 加载失败', err);
+    console.error("[surplus-alloc] 加载失败", err);
   }
 });
 </script>
 
-<style scoped>
-.alloc-page { width: 375px; height: 100vh; margin: 0 auto; background: #f2fcf2; display: flex; flex-direction: column; overflow: hidden; }
-.topbar { display: flex; align-items: center; justify-content: space-between; padding: 44px 16px 10px; }
-.back-btn { width: 36px; height: 36px; border-radius: 50%; background: rgba(255,255,255,0.75); display: flex; align-items: center; justify-content: center; cursor: pointer; color: #6b8c7a; font-size: 16px; }
-.topbar-title { font-size: 17px; font-weight: 700; color: #0f1c14; }
+<style scoped lang="scss">
+.alloc-page {
+  // 本地补充色板（主题变量未覆盖的中间色/半透明，统一走 CSS 自定义属性）
+  --sa-bg: #f2fcf2;
+  --sa-white: #fff;
+  --sa-white-72: rgba(255, 255, 255, 0.72);
+  --sa-white-85: rgba(255, 255, 255, 0.85);
+  --sa-green: #4fd974;
+  --sa-green-soft: rgba(242, 252, 242, 0.8);
+  --sa-green-border: rgba(194, 242, 200, 0.4);
+  --sa-green-tint: rgba(37, 204, 93, 0.1);
+  --sa-green-shadow: rgba(37, 204, 93, 0.3);
+  --sa-caret: #c2f2c8;
+  --sa-muted: #c2d6c8;
+  --sa-divider: rgba(15, 28, 20, 0.06);
+  --sa-mask: rgba(15, 28, 20, 0.4);
+  --sa-blue-light: #7cc4fa;
+  --sa-blue: #3b9de8;
+  --sa-blue-shadow: rgba(59, 157, 232, 0.3);
 
-.surplus-label { font-size: 12px; color: #9bb8a8; display: block; }
-.surplus-amount { font-size: 48px; font-weight: 900; color: #0f1c14; display: block; margin-top: 8px; letter-spacing: -2; }
-.surplus-amount.muted { color: #c2d6c8; }
-.surplus-date { font-size: 11px; color: #9bb8a8; display: block; margin-top: 4px; }
+  width: 750rpx;
+  height: 100vh;
+  margin: 0 auto;
+  background: var(--sa-bg);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
 
-.section-title { font-size: 14px; font-weight: 700; color: #0f1c14; display: block; margin-bottom: 16px; }
-.alloc-row { margin-bottom: 18px; }
-.alloc-row:last-child { margin-bottom: 0; }
-.alloc-info { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
-.alloc-emoji { font-size: 20px; }
-.alloc-name { font-size: 13px; font-weight: 600; color: #3a5244; display: block; }
-.alloc-amount { font-size: 11px; color: #25cc5d; font-weight: 600; }
-.alloc-slider { margin: 4px 0; }
-.alloc-percent { font-size: 12px; color: #25cc5d; font-weight: 700; text-align: right; display: block; }
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 88rpx 32rpx 20rpx;
 
-.wish-pick { margin-top: 8px; border-top: 1px solid rgba(15,28,20,0.06); padding-top: 14px; }
-.wish-pick-title { font-size: 12px; font-weight: 700; color: #3a5244; display: block; margin-bottom: 10px; }
-.wish-pick-list { display: flex; flex-wrap: wrap; gap: 8px; }
-.wish-pick-item { padding: 8px 12px; border-radius: 12px; background: rgba(242,252,242,0.8); border: 1px solid rgba(194,242,200,0.4); display: flex; flex-direction: column; cursor: pointer; }
-.wish-pick-item.active { background: linear-gradient(135deg,#4fd974,#25cc5d); border-color: transparent; }
-.wish-pick-item.active text { color: #fff; }
-.wish-pick-item text:first-child { font-size: 12px; font-weight: 600; color: #3a5244; }
-.wish-pick-sub { font-size: 9px; color: #9bb8a8; }
-.wish-pick-item.active .wish-pick-sub { color: rgba(255,255,255,0.85); }
+  .back-btn {
+    @include sj-flex-center;
+    width: 72rpx;
+    height: 72rpx;
+    border-radius: 50%;
+    background: var(--white-75);
+    cursor: pointer;
+    color: var(--ink3);
+    font-size: 32rpx;
+  }
+  .topbar-title {
+    font-size: 34rpx;
+    font-weight: 700;
+    color: var(--ink);
+  }
+}
 
-/* 目标选择 */
-.target-row { display: flex; gap: 10px; margin-bottom: 16px; }
-.target-item { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 12px 8px; border-radius: 14px; background: rgba(242,252,242,0.8); border: 1.5px solid rgba(194,242,200,0.4); cursor: pointer; transition: all 0.18s; }
-.target-item.active { background: linear-gradient(135deg,#4fd974,#25cc5d); border-color: transparent; }
-.target-item.active .target-name { color: #fff; }
-.target-emoji { font-size: 22px; }
-.target-name { font-size: 12px; font-weight: 700; color: #3a5244; }
+// —— Hero：池展示 ——
+.surplus-label {
+  font-size: 24rpx;
+  color: var(--ink4);
+  display: block;
+}
+.surplus-amount {
+  font-size: 96rpx;
+  font-weight: 900;
+  color: var(--ink);
+  letter-spacing: -4rpx;
 
-/* 目标详情 */
-.target-detail { margin-bottom: 16px; }
-.detail-title { font-size: 12px; font-weight: 700; color: #3a5244; display: block; margin-bottom: 10px; }
-.detail-sub { font-size: 12px; color: #6b8c7a; display: block; line-height: 1.5; }
-.detail-empty { font-size: 12px; color: #9bb8a8; display: block; }
+  &.muted {
+    color: var(--sa-muted);
+    display: block;
+    margin-top: 16rpx;
+  }
+}
+.surplus-amount-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  margin-top: 16rpx;
 
-/* 金额 */
-.amount-block { border-top: 1px solid rgba(15,28,20,0.06); padding-top: 14px; }
-.amount-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
-.amount-head .detail-title { margin-bottom: 0; }
-.amount-quick { display: flex; gap: 8px; }
-.quick-btn { font-size: 11px; font-weight: 700; color: #25cc5d; padding: 4px 12px; border-radius: 999px; background: rgba(37,204,93,0.1); cursor: pointer; }
-.amount-input-row { display: flex; align-items: baseline; gap: 6px; }
-.amount-cny { font-size: 22px; font-weight: 800; color: #0f1c14; }
-.amount-input { flex: 1; font-size: 30px; font-weight: 900; color: #0f1c14; border: none; background: transparent; }
-.amount-max { font-size: 12px; color: #9bb8a8; }
-.amount-slider { margin: 10px 0 6px; }
-.amount-remain { font-size: 11px; color: #9bb8a8; display: block; }
+  .surplus-cny {
+    font-size: 52rpx;
+    font-weight: 800;
+    color: var(--g5);
+    margin-right: 12rpx;
+  }
+}
+.surplus-date {
+  font-size: 22rpx;
+  color: var(--ink4);
+  display: block;
+  margin-top: 8rpx;
+}
 
-/* 选择字段（点击弹窗） */
-.picker-field { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-radius: 14px; background: rgba(242,252,242,0.8); border: 1.5px solid rgba(194,242,200,0.4); cursor: pointer; }
-.picker-emoji { font-size: 22px; }
-.picker-text { flex: 1; display: flex; flex-direction: column; }
-.picker-name { font-size: 14px; font-weight: 700; color: #0f1c14; }
-.picker-sub { font-size: 11px; color: #9bb8a8; margin-top: 2px; }
-.picker-arrow { font-size: 20px; color: #c2f2c8; }
+.section-title {
+  font-size: 28rpx;
+  font-weight: 700;
+  color: var(--ink);
+  display: block;
+  margin-bottom: 32rpx;
+}
 
-/* 底部选择弹窗 */
-.picker-mask { position: fixed; left: 0; right: 0; top: 0; bottom: 0; background: rgba(15,28,20,0.4); z-index: 999; display: flex; align-items: flex-end; justify-content: center; }
-.picker-sheet { width: 375px; max-height: 72vh; background: #fff; border-radius: 24px 24px 0 0; display: flex; flex-direction: column; overflow: hidden; }
-.picker-sheet-head { display: flex; align-items: center; justify-content: space-between; padding: 16px 18px 12px; border-bottom: 1px solid rgba(15,28,20,0.06); }
-.picker-sheet-title { font-size: 15px; font-weight: 800; color: #0f1c14; }
-.picker-sheet-close { font-size: 16px; color: #9bb8a8; padding: 4px 8px; cursor: pointer; }
-.picker-sheet-list { max-height: 56vh; padding: 8px 12px 16px; }
-.picker-opt { display: flex; align-items: center; gap: 10px; padding: 14px 12px; border-radius: 12px; cursor: pointer; }
-.picker-opt.active { background: rgba(37,204,93,0.1); }
-.picker-opt-name { flex: 1; font-size: 14px; font-weight: 600; color: #3a5244; }
-.picker-opt.active .picker-opt-name { color: #25cc5d; font-weight: 800; }
-.picker-opt-sub { font-size: 11px; color: #9bb8a8; }
-.picker-opt-check { font-size: 15px; color: #25cc5d; font-weight: 800; }
-.picker-empty { text-align: center; padding: 30px 0; font-size: 13px; color: #9bb8a8; }
+// —— 旧分配行（保留兼容） ——
+.alloc-row {
+  margin-bottom: 36rpx;
 
-.history-label { font-size: 13px; color: #6b8c7a; font-weight: 600; }
-.history-arrow { font-size: 18px; color: #c2f2c8; }
-.confirm-btn { width: 100%; padding: 14px; border-radius: 16px; background: linear-gradient(135deg,#4fd974,#25cc5d); text-align: center; color: #fff; font-size: 14px; font-weight: 800; cursor: pointer; box-shadow: 0 4px 20px rgba(37,204,93,0.3); }
-.retrieve-entry { display: flex; align-items: center; gap: 10px; padding: 14px 16px; border-radius: 16px; background: rgba(255,255,255,0.72); border: 1.5px solid rgba(194,242,200,0.4); cursor: pointer; }
-.retrieve-entry-label { flex: 1; font-size: 14px; font-weight: 700; color: #3a5244; }
-.retrieve-entry-sub { font-size: 12px; color: #9bb8a8; }
-.retrieve-panel { margin-top: 12px; }
-.retrieve-confirm { margin-top: 16px; background: linear-gradient(135deg,#7cc4fa,#3b9de8); box-shadow: 0 4px 20px rgba(59,157,232,0.3); }
+  &:last-child {
+    margin-bottom: 0;
+  }
+}
+.alloc-info {
+  display: flex;
+  align-items: center;
+  gap: 20rpx;
+  margin-bottom: 16rpx;
+}
+.alloc-emoji {
+  font-size: 40rpx;
+}
+.alloc-name {
+  font-size: 26rpx;
+  font-weight: 600;
+  color: var(--ink2);
+  display: block;
+}
+.alloc-amount {
+  font-size: 22rpx;
+  color: var(--g5);
+  font-weight: 600;
+}
+.alloc-slider {
+  margin: 8rpx 0;
+}
+.alloc-percent {
+  font-size: 24rpx;
+  color: var(--g5);
+  font-weight: 700;
+  text-align: right;
+  display: block;
+}
 
-.empty-text { font-size: 14px; font-weight: 700; color: #3a5244; display: block; margin-bottom: 6px; }
-.empty-sub { font-size: 11px; color: #9bb8a8; display: block; }
+.wish-pick {
+  margin-top: 16rpx;
+  border-top: 2rpx solid var(--sa-divider);
+  padding-top: 28rpx;
+
+  &-title {
+    font-size: 24rpx;
+    font-weight: 700;
+    color: var(--ink2);
+    display: block;
+    margin-bottom: 20rpx;
+  }
+  &-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 16rpx;
+  }
+  &-item {
+    padding: 16rpx 24rpx;
+    border-radius: 24rpx;
+    background: var(--sa-green-soft);
+    border: 2rpx solid var(--sa-green-border);
+    display: flex;
+    flex-direction: column;
+    cursor: pointer;
+
+    &.active {
+      background: linear-gradient(135deg, var(--sa-green), var(--g5));
+      border-color: transparent;
+
+      text {
+        color: var(--sa-white);
+      }
+      .wish-pick-sub {
+        color: var(--sa-white-85);
+      }
+    }
+    text:first-child {
+      font-size: 24rpx;
+      font-weight: 600;
+      color: var(--ink2);
+    }
+  }
+  &-sub {
+    font-size: 18rpx;
+    color: var(--ink4);
+  }
+}
+
+// —— 目标选择 ——
+.target-row {
+  display: flex;
+  gap: 20rpx;
+  margin-bottom: 32rpx;
+}
+.target-item {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8rpx;
+  padding: 24rpx 16rpx;
+  border-radius: 28rpx;
+  background: var(--sa-green-soft);
+  border: 3rpx solid var(--sa-green-border);
+  cursor: pointer;
+  transition: all 0.18s;
+
+  &.active {
+    background: linear-gradient(135deg, var(--sa-green), var(--g5));
+    border-color: transparent;
+
+    .target-name {
+      color: var(--sa-white);
+    }
+  }
+}
+.target-emoji {
+  font-size: 44rpx;
+}
+.target-icon {
+  width: 70rpx;
+  height: 70rpx;
+}
+.target-name {
+  font-size: 24rpx;
+  font-weight: 700;
+  color: var(--ink2);
+}
+
+// —— 目标详情 ——
+.target-detail {
+  margin-bottom: 32rpx;
+}
+.detail-title {
+  font-size: 24rpx;
+  font-weight: 700;
+  color: var(--ink2);
+  display: block;
+  margin-bottom: 20rpx;
+}
+.detail-sub {
+  font-size: 24rpx;
+  color: var(--ink3);
+  display: block;
+  line-height: 1.5;
+}
+.detail-empty {
+  font-size: 24rpx;
+  color: var(--ink4);
+  display: block;
+}
+
+// —— 金额 ——
+.amount-block {
+  border-top: 2rpx solid var(--sa-divider);
+  padding-top: 28rpx;
+}
+.amount-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 20rpx;
+
+  .detail-title {
+    margin-bottom: 0;
+  }
+}
+.amount-quick {
+  display: flex;
+  gap: 16rpx;
+}
+.quick-btn {
+  font-size: 22rpx;
+  font-weight: 700;
+  color: var(--g5);
+  padding: 8rpx 24rpx;
+  border-radius: 999rpx;
+  background: var(--sa-green-tint);
+  cursor: pointer;
+}
+.quick-combo {
+  display: flex;
+  align-items: center;
+  gap: 4rpx;
+  padding: 8rpx 20rpx;
+  border-radius: 999rpx;
+  background: var(--sa-green-tint);
+}
+.combo-input {
+  width: 56rpx;
+  font-size: 22rpx;
+  font-weight: 700;
+  color: var(--g5);
+  text-align: right;
+}
+.combo-unit {
+  font-size: 22rpx;
+  font-weight: 700;
+  color: var(--g5);
+}
+.combo-picker {
+  display: block;
+}
+.combo-caret-wrap {
+  width: 36rpx;
+  height: 36rpx;
+  margin-right: -8rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.combo-caret {
+  font-size: 18rpx;
+  line-height: 1;
+  color: var(--g5);
+  opacity: 0.65;
+}
+.amount-input-row {
+  display: flex;
+  align-items: baseline;
+  gap: 12rpx;
+}
+.amount-cny {
+  font-size: 44rpx;
+  font-weight: 800;
+  color: var(--ink);
+}
+.amount-max {
+  font-size: 24rpx;
+  color: var(--ink4);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.amount-slider {
+  margin: 20rpx 20rpx 12rpx;
+}
+.amount-remain {
+  font-size: 22rpx;
+  color: var(--ink4);
+  display: block;
+}
+
+// —— 选择字段（点击弹窗） ——
+.picker-field {
+  display: flex;
+  align-items: center;
+  gap: 20rpx;
+  padding: 24rpx 28rpx;
+  border-radius: 28rpx;
+  background: var(--sa-green-soft);
+  border: 3rpx solid var(--sa-green-border);
+  cursor: pointer;
+}
+.picker-icon {
+  width: 80rpx;
+  height: 80rpx;
+  flex-shrink: 0;
+}
+.picker-text {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+.picker-name {
+  font-size: 28rpx;
+  font-weight: 700;
+  color: var(--ink);
+}
+.picker-sub {
+  font-size: 22rpx;
+  color: var(--ink4);
+  margin-top: 4rpx;
+}
+.picker-arrow {
+  font-size: 40rpx;
+  color: var(--sa-caret);
+}
+
+// —— 底部选择弹窗 ——
+.picker-mask {
+  position: fixed;
+  left: 0;
+  right: 0;
+  top: 0;
+  bottom: 0;
+  background: var(--sa-mask);
+  z-index: 999;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+.picker-sheet {
+  width: 750rpx;
+  max-height: 72vh;
+  background: var(--sa-white);
+  border-radius: 48rpx 48rpx 0 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+
+  &-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 32rpx 36rpx 24rpx;
+    border-bottom: 2rpx solid var(--sa-divider);
+  }
+  &-title {
+    font-size: 30rpx;
+    font-weight: 800;
+    color: var(--ink);
+  }
+  &-close {
+    font-size: 32rpx;
+    color: var(--ink4);
+    padding: 8rpx 16rpx;
+    cursor: pointer;
+  }
+  &-list {
+    max-height: 56vh;
+    padding: 16rpx 24rpx 32rpx;
+  }
+}
+.picker-opt {
+  display: flex;
+  align-items: center;
+  gap: 20rpx;
+  padding: 28rpx 24rpx;
+  border-radius: 24rpx;
+  cursor: pointer;
+
+  &.active {
+    background: var(--sa-green-tint);
+  }
+  &.active .picker-opt-name {
+    color: var(--g5);
+    font-weight: 800;
+  }
+}
+.picker-opt-name {
+  flex: 1;
+  font-size: 28rpx;
+  font-weight: 600;
+  color: var(--ink2);
+}
+.picker-opt-sub {
+  font-size: 22rpx;
+  color: var(--ink4);
+}
+.picker-opt-check {
+  font-size: 30rpx;
+  color: var(--g5);
+  font-weight: 800;
+}
+.picker-empty {
+  text-align: center;
+  padding: 60rpx 0;
+  font-size: 26rpx;
+  color: var(--ink4);
+}
+
+.history-label {
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+  font-size: 26rpx;
+  color: var(--ink3);
+  font-weight: 600;
+}
+.history-icon {
+  width: 50rpx;
+  height: 50rpx;
+  flex-shrink: 0;
+}
+.history-arrow {
+  font-size: 36rpx;
+  color: var(--sa-caret);
+}
+.confirm-btn {
+  width: 100%;
+  padding: 28rpx;
+  border-radius: 32rpx;
+  background: linear-gradient(135deg, var(--sa-green), var(--g5));
+  text-align: center;
+  color: var(--sa-white);
+  font-size: 28rpx;
+  font-weight: 800;
+  cursor: pointer;
+  box-shadow: 0 8rpx 40rpx var(--sa-green-shadow);
+}
+.confirm-btn.disabled {
+  opacity: 0.45;
+  filter: grayscale(0.6);
+  pointer-events: none;
+}
+
+.empty-text {
+  font-size: 28rpx;
+  font-weight: 700;
+  color: var(--ink2);
+  display: block;
+  margin-bottom: 12rpx;
+}
+.empty-sub {
+  font-size: 22rpx;
+  color: var(--ink4);
+  display: block;
+}
 </style>

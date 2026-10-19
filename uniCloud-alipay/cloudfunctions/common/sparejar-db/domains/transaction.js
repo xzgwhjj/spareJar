@@ -146,6 +146,23 @@ async function getPeriodMovedOut(userId, periodType, periodKey) {
   return Math.max(0, net)
 }
 
+/** 预算转出/取回流水（budget_transfer_logs），按时间倒序，供“结余与分配”历史页展示。
+ *  periodType/periodKey 可选：都传则按期间过滤；不传则返回该用户全部流水（跨期筛选用）。 */
+async function listBudgetTransfers(userId, periodType, periodKey, limit = 200) {
+  const d = getDb()
+  const where = { user_id: userId }
+  if (periodType && periodKey) {
+    where.period_type = periodType
+    where.period_key = periodKey
+  }
+  const res = await d.collection('budget_transfer_logs')
+    .where(where)
+    .orderBy('created_at', 'desc')
+    .limit(limit)
+    .get()
+  return res.data || []
+}
+
 /** 读本期池状态 {pool, consumed, movedOut, remaining}（优先最近日结，无则用 settings 基池+上期结转） */
 async function readPeriodPoolState(userId, periodType, periodKey) {
   const s = await getLatestSettlementInPeriod(userId, periodType, periodKey)
@@ -163,20 +180,41 @@ async function readPeriodPoolState(userId, periodType, periodKey) {
 }
 
 /**
+ * 幂等校验：同一 (user, idem_key, direction, period_key) 已入账则返回既有流水，
+ * 避免客户端超时重试 / 重复提交导致同一笔操作入账两次。
+ * @returns {Promise<object|null>}
+ */
+async function findIdempotentLog(userId, idemKey, direction, periodKey) {
+  if (!idemKey) return null
+  const d = getDb()
+  const res = await d.collection('budget_transfer_logs')
+    .where({ user_id: userId, idem_key: idemKey, direction, period_key: periodKey })
+    .limit(1)
+    .get()
+  return (res.data && res.data[0]) || null
+}
+
+/**
  * 预算转出：把本期池内资金转入存款池/心愿/账户（月/年维度不走结余池）。
  * 上限=本期池剩余，保证 carryOut 不变负。
  */
 async function transferBudgetOut(userId, opts = {}) {
-  const { period_type, period_key, target_type, target_id, amount, note = '' } = opts
+  const { period_type, period_key, target_type, target_id, amount, note = '', idem_key } = opts
   const amt = Number(amount)
   if (!(amt > 0)) throw new Error('转出金额必须大于 0')
   const d = getDb()
+  // 幂等：同一 idem_key 重复提交直接返回既有结果，不再入账
+  const dup = await findIdempotentLog(userId, idem_key, 'out', period_key)
+  if (dup) {
+    const st = await readPeriodPoolState(userId, period_type, period_key)
+    return { duplicate: true, remaining_after: st.remaining, moved_out_after: st.movedOut }
+  }
   const st = await readPeriodPoolState(userId, period_type, period_key)
   if (amt > st.remaining) throw new Error('转出金额超过本期池剩余')
   await d.collection('budget_transfer_logs').add({
     user_id: userId, period_type, period_key, direction: 'out',
     target_type: target_type || null, target_id: target_id || null,
-    amount: amt, note, created_at: nowTs()
+    amount: amt, note, idem_key: idem_key || null, created_at: nowTs()
   })
   if (target_type === 'savings_pool') {
     await pool.applySavingsPoolChange(userId, 'in', amt, 'from_budget', { note })
@@ -197,16 +235,24 @@ async function transferBudgetOut(userId, opts = {}) {
  * 上限=本期已转出净额。
  */
 async function transferBudgetIn(userId, opts = {}) {
-  const { period_type, period_key, source_type, source_id, amount, note = '' } = opts
+  const { period_type, period_key, source_type, source_id, amount, note = '', idem_key } = opts
   const amt = Number(amount)
   if (!(amt > 0)) throw new Error('取回金额必须大于 0')
   const d = getDb()
+  // 幂等：同一 idem_key 重复提交直接返回既有结果，不再入账
+  const dup = await findIdempotentLog(userId, idem_key, 'in', period_key)
+  if (dup) {
+    return {
+      duplicate: true,
+      moved_out_after: await getPeriodMovedOut(userId, period_type, period_key),
+    }
+  }
   const movedOut = await getPeriodMovedOut(userId, period_type, period_key)
   if (amt > movedOut) throw new Error('取回金额超过本期已转出')
   await d.collection('budget_transfer_logs').add({
     user_id: userId, period_type, period_key, direction: 'in',
     target_type: source_type || null, target_id: source_id || null,
-    amount: amt, note, created_at: nowTs()
+    amount: amt, note, idem_key: idem_key || null, created_at: nowTs()
   })
   if (source_type === 'savings_pool') {
     await pool.applySavingsPoolChange(userId, 'out', amt, 'to_budget', { note })
@@ -1435,6 +1481,7 @@ module.exports = {
   confirmSurplusRollover,
   transferBudgetOut,
   transferBudgetIn,
+  listBudgetTransfers,
   applyOverLimitPenalty,
   createTransaction,
   softDeleteTransaction,
