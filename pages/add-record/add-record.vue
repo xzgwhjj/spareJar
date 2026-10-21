@@ -1,11 +1,7 @@
 <template>
   <view class="add-record-page" data-cmp="AddRecordPage">
     <!-- 顶部栏 -->
-    <view class="topbar">
-      <view class="back-btn" @click="goBack"><text>←</text></view>
-      <text class="topbar-title">{{ pageTitle }}</text>
-      <view class="topbar-spacer" />
-    </view>
+    <PageHeader :title="pageTitle" @back="goBack" />
 
     <!-- 固定顶部：类型 + 金额 + 备注 -->
     <view class="fixed-top">
@@ -868,6 +864,7 @@ import {
   createCloudImageResolver,
 } from "@/utils/cdn.js";
 import { todayDateKey } from "@/utils/date.js";
+import PageHeader from '@/components/PageHeader.vue';
 
 const userStore = useUserStore();
 // cloud:// 需解析成临时 URL 才能被 <image> 渲染；onShow 重新解析以撑过切后台过期

@@ -1,10 +1,6 @@
 <template>
   <view class="history-page" data-cmp="SurplusHistory">
-    <view class="topbar">
-      <view class="back-btn" @click="goBack"><text>←</text></view>
-      <text class="topbar-title">结余与分配</text>
-      <view style="width: 72rpx" />
-    </view>
+    <PageHeader title="结余与分配" @back="goBack" />
 
     <!-- 池状态（按维度：日=滚存累积，月/年=月池/年池剩余，与仪表盘/分配页同源） -->
     <view class="pool-card glass-mid">
@@ -23,6 +19,25 @@
           <text class="stat-val" :style="{ color: s.color }">¥{{ s.value }}</text>
           <text class="stat-lbl">{{ s.label }}</text>
         </view>
+      </view>
+    </view>
+
+    <!-- 资金来源流向（随筛选联动）：按账户统计预算转出/取回/净回流 -->
+    <view v-if="fundFlows.length" class="glass-mid fund-flow-card">
+      <view class="fund-flow-head">
+        <text class="fund-flow-title">资金来源流向</text>
+        <text class="fund-flow-sub">净回流 = 取回 − 转出</text>
+      </view>
+      <view v-for="f in fundFlows" :key="f.accountId" class="fund-flow-row">
+        <text class="fund-flow-name">{{ f.name }}</text>
+        <text class="fund-flow-detail"
+          >转出 ¥{{ formatFen(f.outFen) }} · 取回 ¥{{ formatFen(f.inFen) }}</text
+        >
+        <text
+          class="fund-flow-net"
+          :style="{ color: f.netFen >= 0 ? 'var(--g5)' : 'var(--ink3)' }"
+          >{{ f.netFen >= 0 ? "+" : "" }}¥{{ formatFen(f.netFen) }}</text
+        >
       </view>
     </view>
 
@@ -205,6 +220,7 @@
 import { ref, computed, reactive, onMounted, onUnmounted, watch } from "vue";
 import { createPager } from "@/utils/pager.js";
 import BaseModal from "@/components/BaseModal.vue";
+import PageHeader from '@/components/PageHeader.vue';
 import { useUserStore } from "@/stores/user.js";
 import { formatFen } from "@/utils/money.js";
 import { cdn } from "@/utils/cdn.js";
@@ -250,6 +266,14 @@ const periodKey = computed(() => {
 
 const dayAllocations = ref([]);
 const budgetTransfers = ref([]);
+
+// 资金来源账户显示名：优先用当前账户名（可能被改名），回退流水冗余名称，再回退"已删除的账户"
+const fundDisplayName = (id, storedName) => {
+  if (!id) return "";
+  const a = (state.assets || []).find((x) => x._id === id);
+  if (a) return a.name;
+  return storedName || "已删除的账户";
+};
 
 const TYPE_META = {
   roll_over: {
@@ -325,15 +349,30 @@ const flatRows = computed(() => {
       const isCurrentPeriod = !!l.period_key && l.period_key === periodKey.value;
       // 往期转出：已过可取回期（只读，不再开放取回）
       const expired = isOut && !isCurrentPeriod;
+      // 资金来源账户（转出时从哪个账户扣；取回时退回哪个账户）
+      const fundName = fundDisplayName(l.fund_account_id, l.fund_account_name);
+      let desc;
+      if (isOut) {
+        desc = fundName
+          ? `${fundName} 转出至${meta.short}`
+          : `转出至${meta.short}`;
+      } else if (l.fund_refund_skipped) {
+        desc = `从${meta.short}取回（未能退回资金来源）`;
+      } else if (fundName) {
+        desc = l.fund_refund_fallback
+          ? `从${meta.short}取回，退回${fundName}（原账户已删）`
+          : `从${meta.short}取回，退回${fundName}`;
+      } else {
+        desc = `从${meta.short}取回`;
+      }
+      if (expired) desc += " · 已过可取回期";
       rows.push({
         date: (l.created_at || "").slice(0, 10),
         id: l._id || "",
         icon: meta.icon,
         name: meta.name,
         short: meta.short,
-        desc: isOut
-          ? `转出至${meta.short}${expired ? " · 已过可取回期" : ""}`
-          : `从${meta.short}取回`,
+        desc,
         color: meta.color,
         // 符号以「月池/年池」为主体：转出=流出记 -，取回=回流记 +
         sign: isOut ? "-" : "+",
@@ -346,6 +385,9 @@ const flatRows = computed(() => {
         periodType: l.period_type || "",
         periodKey: l.period_key || "",
         sourceId: l.target_id || null,
+        // 资金来源（供按账户统计预算流向）
+        fundAccountId: l.fund_account_id || "",
+        fundAccountName: l.fund_account_name || "",
       });
     });
   }
@@ -485,6 +527,31 @@ const stats = computed(() => {
   ];
 });
 
+// 按「资金来源账户」统计预算流向（随筛选联动；仅月/年、仅记了来源的流水）
+// outFen = 作为资金来源被扣；inFen = 取回时退回；netFen = 净回流（正=账户收回钱）
+const fundFlows = computed(() => {
+  if (isDayDim.value) return [];
+  const map = new Map();
+  filteredRows.value.forEach((r) => {
+    if (!r.fundAccountId) return;
+    let f = map.get(r.fundAccountId);
+    if (!f) {
+      f = {
+        accountId: r.fundAccountId,
+        name: fundDisplayName(r.fundAccountId, r.fundAccountName),
+        outFen: 0,
+        inFen: 0,
+      };
+      map.set(r.fundAccountId, f);
+    }
+    if (r.dir === "out") f.outFen += r.amountFen;
+    else if (r.dir === "in") f.inFen += r.amountFen;
+  });
+  return [...map.values()]
+    .map((f) => ({ ...f, netFen: f.inFen - f.outFen }))
+    .sort((a, b) => Math.abs(b.netFen) - Math.abs(a.netFen));
+});
+
 // 列表按“分页器当前累积的行”分组展示
 const groupedHistory = computed(() => {
   const groups = {};
@@ -592,7 +659,8 @@ const confirmRetrieveRow = async () => {
       info.sourceId,
       info.amountFen / 100,
       "历史页取回",
-      ensureRetrieveIdemKey()
+      ensureRetrieveIdemKey(),
+      item.id // ref_out_id：精确取回该笔，后端据此原路退回资金来源
     );
     retrieveIdemKey.value = "";
     // 刷新池状态 / 流水 / 来源余额，列表与统计即时更新
@@ -791,6 +859,61 @@ onMounted(async () => {
   .filter-extra-tip {
     font-size: 20rpx;
     color: var(--ink4);
+  }
+}
+
+// —— 资金来源流向（统计卡下方） ——
+.fund-flow-card {
+  flex-shrink: 0; // 不被上方 flex:1 的筛选卡挤出屏幕
+  margin: 0 32rpx 24rpx;
+  padding: 24rpx 28rpx;
+
+  .fund-flow-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 16rpx;
+    margin-bottom: 12rpx;
+  }
+  .fund-flow-title {
+    font-size: 24rpx;
+    font-weight: 800;
+    color: var(--ink2);
+  }
+  .fund-flow-sub {
+    font-size: 20rpx;
+    color: var(--ink4);
+  }
+  .fund-flow-row {
+    display: flex;
+    align-items: center;
+    gap: 12rpx;
+    padding: 10rpx 0;
+
+    & + .fund-flow-row {
+      border-top: 2rpx solid var(--g1);
+    }
+  }
+  .fund-flow-name {
+    flex-shrink: 0;
+    max-width: 160rpx;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 24rpx;
+    font-weight: 700;
+    color: var(--ink2);
+  }
+  .fund-flow-detail {
+    flex: 1;
+    min-width: 0;
+    font-size: 20rpx;
+    color: var(--ink4);
+  }
+  .fund-flow-net {
+    flex-shrink: 0;
+    font-size: 24rpx;
+    font-weight: 800;
   }
 }
 

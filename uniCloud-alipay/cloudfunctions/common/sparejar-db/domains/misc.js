@@ -242,6 +242,9 @@ async function initUser(userId, profile = {}) {
     over_limit_penalty_enabled: false,
     penalty_streak_deduct: 1,
     asset_view_mode: 'disposable',
+    // 预算资金来源：默认额度模式（池=预算额度，不扣真实账户），用户可在分配页自选切到资金模式
+    budget_fund_mode: 'quota',
+    budget_fund_account_id: null,
     updated_at: ts
   }))
 

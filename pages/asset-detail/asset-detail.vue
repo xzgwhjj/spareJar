@@ -1,10 +1,6 @@
 <template>
   <view class="detail-page">
-    <view class="topbar" :style="{ paddingTop: pagePaddingTop }">
-      <view class="back-btn" @click="goBack"><text>←</text></view>
-      <text class="topbar-title">账户详情</text>
-      <view style="width:36px" />
-    </view>
+    <PageHeader title="账户详情" @back="goBack" />
 
     <scroll-view class="page-scroll" scroll-y enhanced :show-scrollbar="false" style="flex:1;">
       <block v-if="account">
@@ -175,7 +171,8 @@ import { useUserStore } from '@/stores/user.js'
 import { requireLogin } from '@/utils/guard.js';
 import { listAccountBalanceLogs } from '@/api/sparejar.js'
 import { formatFen, safeYuanToFen } from '@/utils/money.js'
-import { cdn } from '@/utils/cdn.js'
+import { cdn } from '@/utils/cdn.js';
+import PageHeader from '@/components/PageHeader.vue';
 
 const userStore = useUserStore()
 const state = userStore.state

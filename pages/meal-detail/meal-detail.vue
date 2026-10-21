@@ -1,11 +1,10 @@
 <template>
   <view class="meal-detail-page" data-cmp="MealDetail">
-    <view class="topbar">
-      <view class="back-btn" @click="goBack"><text>←</text></view>
-      <text class="topbar-title">{{ mealTypeLabel(meal.meal_type) }}</text>
-      <view class="topbar-spacer" />
-      <text class="topbar-del" @click="del">删除</text>
-    </view>
+    <PageHeader :title="mealTypeLabel(meal.meal_type)" @back="goBack">
+      <template #right>
+        <text class="topbar-del" @click="del">删除</text>
+      </template>
+    </PageHeader>
 
     <scroll-view scroll-y enhanced :show-scrollbar="false" class="page-scroll">
       <view class="glass-mid card-in-1" style="padding:24rpx 28rpx;margin:24rpx 32rpx 0;">
@@ -73,6 +72,7 @@ import { useUserStore } from '@/stores/user.js';
 import { requireLogin } from '@/utils/guard.js';
 import { formatFen } from '@/utils/money.js';
 import { createCloudImageResolver } from '@/utils/cdn.js';
+import PageHeader from '@/components/PageHeader.vue';
 
 const { state, getMealAction, deleteMealAction, loadDailyHealth } = useUserStore();
 // cloud:// 需解析成临时 URL 才能被 <image> 渲染
@@ -168,15 +168,9 @@ onMounted(() => {
 </script>
 
 <style scoped lang="scss">
-.meal-detail-page { min-height: 100vh; background: linear-gradient(180deg, #f0fbf2 0%, #eaf6ff 100%); }
-.topbar {
-  display: flex; align-items: center; height: 74px; padding: 0 20rpx;
-  .back-btn { width: 60rpx; height: 60rpx; display: flex; align-items: center; justify-content: center; font-size: 36rpx; color: var(--ink); }
-  .topbar-title { font-size: 32rpx; font-weight: 800; color: var(--ink); }
-  .topbar-spacer { flex: 1; }
-  .topbar-del { font-size: 26rpx; color: #ff6b6b; font-weight: 600; padding: 0 12rpx; }
-}
-.page-scroll { height: calc(100vh - 74px); }
+.meal-detail-page { min-height: 100vh; display: flex; flex-direction: column; background: linear-gradient(180deg, #f0fbf2 0%, #eaf6ff 100%); }
+.topbar-del { font-size: 26rpx; color: #ff6b6b; font-weight: 600; padding: 0 12rpx; }
+.page-scroll { flex: 1; min-height: 0; }
 .card-in-1 { border-radius: 28rpx; }
 .sum-row { display: flex; gap: 24rpx; }
 .sum-cell { flex: 1; display: flex; flex-direction: column; }

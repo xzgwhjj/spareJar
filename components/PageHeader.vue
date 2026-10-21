@@ -64,6 +64,9 @@ function onBack() {
 
 <style scoped>
 .ph {
+  position: relative;
+  /* 抬到极光背景(z-index:0)之上，确保返回键与标题不被背景层遮挡 */
+  z-index: 10;
   display: flex;
   align-items: center;
   justify-content: space-between;

@@ -1,10 +1,6 @@
 <template>
   <view class="hs-page" data-cmp="HealthSettings">
-    <view class="topbar">
-      <view class="back-btn" @click="goBack"><text>←</text></view>
-      <text class="topbar-title">身体数据设置</text>
-      <view class="topbar-spacer" />
-    </view>
+    <PageHeader title="身体数据设置" @back="goBack" />
 
     <scroll-view scroll-y enhanced :show-scrollbar="false" class="page-scroll">
       <view class="glass-mid card-in-1" style="padding:24rpx 28rpx;margin:24rpx 32rpx 0;">
@@ -110,6 +106,7 @@ import { reactive, computed, onMounted } from 'vue';
 import { useUserStore } from '@/stores/user.js';
 import { requireLogin } from '@/utils/guard.js';
 import { todayDateKey } from '@/utils/date.js';
+import PageHeader from '@/components/PageHeader.vue';
 
 const { state, loadHealthProfile, upsertHealthProfileAction, setExerciseCaloriesAction, loadDailyHealth } = useUserStore();
 

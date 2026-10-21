@@ -21,6 +21,7 @@ import {
   scheduleDeleteAccount as apiScheduleDeleteAccount,
   cancelDeleteAccount as apiCancelDeleteAccount,
   exportUserData as apiExportUserData,
+  updateSettings,
   isSparejarApiError
 } from './core/api.js'
 import { refreshToken, getSurplusPoolLogs, ensureUserSettings } from '@/api/sparejar.js'
@@ -397,6 +398,17 @@ export async function loadSettings() {
   }
   state.settings = doc
   return state.settings
+}
+
+/**
+ * 更新 user_settings（白名单字段），成功后同步回 state.settings。
+ * @param {Record<string, unknown>} patch
+ */
+export async function updateSettingsAction(patch) {
+  if (!state.uid) return null
+  const res = await updateSettings(patch || {})
+  state.settings = { ...(state.settings || {}), ...(patch || {}) }
+  return res
 }
 
 /** 加载连续打卡 */

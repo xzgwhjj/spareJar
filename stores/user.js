@@ -385,6 +385,7 @@ export function useUserStore() {
     clearAuthStorage: auth.clearAuthStorage,
     syncRefreshedToken: auth.syncRefreshedToken,
     loadSettings: auth.loadSettings,
+    updateSettingsAction: auth.updateSettingsAction,
     loadStreak: auth.loadStreak,
     loadSurplusPool: auth.loadSurplusPool,
     loadSavingsPool: auth.loadSavingsPool,

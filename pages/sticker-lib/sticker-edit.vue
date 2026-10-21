@@ -1,10 +1,6 @@
 <template>
   <view class="edit-page" data-cmp="StickerEdit">
-    <view class="topbar">
-      <view class="back-btn" @click="goBack"><text>←</text></view>
-      <text class="topbar-title">{{ isEdit ? '编辑贴纸' : '新建贴纸' }}</text>
-      <view style="width:64rpx;" />
-    </view>
+    <PageHeader :title="isEdit ? '编辑贴纸' : '新建贴纸'" @back="goBack" />
 
     <scroll-view scroll-y enhanced :show-scrollbar="false" class="page-scroll">
       <!-- 类型选择 -->
@@ -170,7 +166,8 @@ import { onShow as uniOnShow } from '@dcloudio/uni-app'
 import { useUserStore } from '@/stores/user.js'
 import { listLedgers, listCategories } from '@/api/sparejar.js'
 import { yuanToFen, fenToYuanString } from '@/utils/money.js'
-import { createCloudImageResolver } from '@/utils/cdn.js'
+import { createCloudImageResolver } from '@/utils/cdn.js';
+import PageHeader from '@/components/PageHeader.vue';
 
 const userStore = useUserStore()
 // cloud:// 需解析成临时 URL 才能被 <image> 渲染；onShow 重新解析以撑过切后台过期

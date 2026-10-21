@@ -194,12 +194,65 @@ async function findIdempotentLog(userId, idemKey, direction, periodKey) {
   return (res.data && res.data[0]) || null
 }
 
+/** 默认主账户「我的钱包」（老用户可能未建；不存在返回 null） */
+async function findDefaultAccount(userId) {
+  const d = getDb()
+  const res = await d.collection('asset_accounts')
+    .where({ user_id: userId, name: '我的钱包', deleted_at: null })
+    .limit(1)
+    .get()
+  return (res.data && res.data[0]) || null
+}
+
+/**
+ * 取回资金来源解析：按 ref_out_id 找到原转出记录，决定把钱退回哪个账户。
+ * - 原账户仍在 → 原路退回；
+ * - 原账户已删除 → 兜底退「我的钱包」；
+ * - 连默认账户也没有 → 跳过（fund_refund_skipped，由前端提示用户）。
+ * @returns {Promise<{outLog?:object, fundAccountId:string|null, fundAccountName:string|null,
+ *                    fallback:boolean, skipped:boolean, error?:string}>}
+ */
+async function resolveRefundFundAccount(userId, refOutId) {
+  const d = getDb()
+  const res = await d.collection('budget_transfer_logs')
+    .where({ user_id: userId, _id: refOutId, direction: 'out' })
+    .limit(1)
+    .get()
+  const outLog = (res.data && res.data[0]) || null
+  if (!outLog) return { error: '未找到对应的转出记录', fundAccountId: null, fundAccountName: null, fallback: false, skipped: false }
+  // 原转出未记资金来源（额度语义）→ 取回也只扣来源，不退回任何账户
+  if (!outLog.fund_account_id) {
+    return { outLog, fundAccountId: null, fundAccountName: null, fallback: false, skipped: false }
+  }
+  const accRes = await d.collection('asset_accounts')
+    .where({ user_id: userId, _id: outLog.fund_account_id, deleted_at: null })
+    .limit(1)
+    .get()
+  if (accRes.data && accRes.data[0]) {
+    return {
+      outLog,
+      fundAccountId: outLog.fund_account_id,
+      fundAccountName: outLog.fund_account_name || accRes.data[0].name || null,
+      fallback: false,
+      skipped: false,
+    }
+  }
+  // 原账户已删除 → 兜底退「我的钱包」
+  const wallet = await findDefaultAccount(userId)
+  if (wallet) {
+    return { outLog, fundAccountId: wallet._id, fundAccountName: wallet.name, fallback: true, skipped: false }
+  }
+  return { outLog, fundAccountId: null, fundAccountName: null, fallback: false, skipped: true }
+}
+
 /**
  * 预算转出：把本期池内资金转入存款池/心愿/账户（月/年维度不走结余池）。
  * 上限=本期池剩余，保证 carryOut 不变负。
+ * fund_account_id：资金来源账户（可选）。传了则同时从该账户扣款（内部转账，全局守恒）；
+ * 不传则为「额度语义」——只让目标入账，不扣任何账户（老行为，向后兼容）。
  */
 async function transferBudgetOut(userId, opts = {}) {
-  const { period_type, period_key, target_type, target_id, amount, note = '', idem_key } = opts
+  const { period_type, period_key, target_type, target_id, amount, note = '', idem_key, fund_account_id } = opts
   const amt = Number(amount)
   if (!(amt > 0)) throw new Error('转出金额必须大于 0')
   const d = getDb()
@@ -211,31 +264,51 @@ async function transferBudgetOut(userId, opts = {}) {
   }
   const st = await readPeriodPoolState(userId, period_type, period_key)
   if (amt > st.remaining) throw new Error('转出金额超过本期池剩余')
+  // 目标校验提前（原实现放在入账之后，会留下半入账流水）
+  if (!['savings_pool', 'wish', 'account'].includes(target_type)) throw new Error('未知转出目标')
+  if (target_type === 'wish' && !target_id) throw new Error('wish_id required')
+  if (target_type === 'account' && !target_id) throw new Error('account_id required')
+  // 资金来源校验：账户必须存在且余额足够
+  let fundAcc = null
+  if (fund_account_id) {
+    const accRes = await d.collection('asset_accounts')
+      .where({ user_id: userId, _id: fund_account_id, deleted_at: null })
+      .limit(1)
+      .get()
+    fundAcc = (accRes.data && accRes.data[0]) || null
+    if (!fundAcc) throw new Error('资金来源账户不存在或已删除')
+    if ((Number(fundAcc.current_balance) || 0) < amt) throw new Error('资金来源账户余额不足')
+  }
   await d.collection('budget_transfer_logs').add({
     user_id: userId, period_type, period_key, direction: 'out',
     target_type: target_type || null, target_id: target_id || null,
-    amount: amt, note, idem_key: idem_key || null, created_at: nowTs()
+    amount: amt, note, idem_key: idem_key || null,
+    fund_account_id: fundAcc ? fund_account_id : null,
+    fund_account_name: fundAcc ? (fundAcc.name || null) : null,
+    created_at: nowTs()
   })
   if (target_type === 'savings_pool') {
     await pool.applySavingsPoolChange(userId, 'in', amt, 'from_budget', { note })
   } else if (target_type === 'wish') {
-    if (!target_id) throw new Error('wish_id required')
     await wish.applyWishFundChange(userId, target_id, 'in', amt, 'from_budget', { note })
-  } else if (target_type === 'account') {
-    if (!target_id) throw new Error('account_id required')
-    await pool.applyAccountBalanceChange(userId, target_id, amt, 'from_budget', { note })
   } else {
-    throw new Error('未知转出目标')
+    await pool.applyAccountBalanceChange(userId, target_id, amt, 'from_budget', { note })
+  }
+  // 真实侧：资金来源扣款（内部转账的另一半，保证全局守恒）
+  if (fundAcc) {
+    await pool.applyAccountBalanceChange(userId, fund_account_id, -amt, 'budget_out_fund', { note })
   }
   return { remaining_after: st.remaining - amt, moved_out_after: st.movedOut + amt }
 }
 
 /**
  * 预算取回：把之前转出的钱从存款池/心愿/账户取回预算（movedOut 减少，池剩余恢复）。
- * 上限=本期已转出净额。
+ * 上限=本期已转出净额、且不超过被取回的那笔转出额。
+ * ref_out_id：必填，指向被取回的转出流水 → 按它的 fund_account_id 原路退回
+ * （原账户已删除则兜底退「我的钱包」；再无则跳过并标记）。
  */
 async function transferBudgetIn(userId, opts = {}) {
-  const { period_type, period_key, source_type, source_id, amount, note = '', idem_key } = opts
+  const { period_type, period_key, source_type, source_id, amount, note = '', idem_key, ref_out_id } = opts
   const amt = Number(amount)
   if (!(amt > 0)) throw new Error('取回金额必须大于 0')
   const d = getDb()
@@ -249,10 +322,22 @@ async function transferBudgetIn(userId, opts = {}) {
   }
   const movedOut = await getPeriodMovedOut(userId, period_type, period_key)
   if (amt > movedOut) throw new Error('取回金额超过本期已转出')
+  if (!ref_out_id) throw new Error('ref_out_id required')
+  const fund = await resolveRefundFundAccount(userId, ref_out_id)
+  if (fund.error) throw new Error(fund.error)
+  if (fund.outLog.period_key !== period_key) throw new Error('只能取回本期的转出记录')
+  // 单笔上限：不超过该笔转出额
+  if (amt > (Number(fund.outLog.amount) || 0)) throw new Error('取回金额超过该笔转出金额')
   await d.collection('budget_transfer_logs').add({
     user_id: userId, period_type, period_key, direction: 'in',
     target_type: source_type || null, target_id: source_id || null,
-    amount: amt, note, idem_key: idem_key || null, created_at: nowTs()
+    amount: amt, note, idem_key: idem_key || null,
+    ref_out_id: ref_out_id || null,
+    fund_account_id: fund.fundAccountId,
+    fund_account_name: fund.fundAccountName,
+    fund_refund_fallback: !!fund.fallback,
+    fund_refund_skipped: !!fund.skipped,
+    created_at: nowTs()
   })
   if (source_type === 'savings_pool') {
     await pool.applySavingsPoolChange(userId, 'out', amt, 'to_budget', { note })
@@ -265,7 +350,15 @@ async function transferBudgetIn(userId, opts = {}) {
   } else {
     throw new Error('未知取回来源')
   }
-  return { moved_out_after: Math.max(0, movedOut - amt) }
+  // 原路退回：把钱还给当初的资金来源账户
+  if (fund.fundAccountId) {
+    await pool.applyAccountBalanceChange(userId, fund.fundAccountId, amt, 'budget_in_refund', { note })
+  }
+  return {
+    moved_out_after: Math.max(0, movedOut - amt),
+    fund_refund_fallback: !!fund.fallback,
+    fund_refund_skipped: !!fund.skipped,
+  }
 }
 
 async function recalculateDailySettlement(userId, dateKey) {

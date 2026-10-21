@@ -114,14 +114,15 @@ function newIdemKey() {
   return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`
 }
 
-export async function transferBudgetOutAction(periodType, periodKey, targetType, targetId, amountYuan, note = '', idemKey) {
+export async function transferBudgetOutAction(periodType, periodKey, targetType, targetId, amountYuan, note = '', idemKey, fundAccountId) {
   ENSURE_LOGGED_IN()
   try {
     const amountFen = yuanToFen(amountYuan)
     const res = await transferBudgetOut({
       period_type: periodType, period_key: periodKey,
       target_type: targetType, target_id: targetId || null,
-      amount: amountFen, note, idem_key: idemKey || newIdemKey()
+      amount: amountFen, note, idem_key: idemKey || newIdemKey(),
+      fund_account_id: fundAccountId || null
     })
     await Promise.all([loadSavingsPoolAfter(res), loadAssetAccounts()])
     return res
@@ -135,14 +136,15 @@ export async function transferBudgetOutAction(periodType, periodKey, targetType,
  * 月/年维度：把转出去的钱从存款池/心愿/账户取回预算（movedOut 减少、池剩余恢复）。
  * 上限=本期已转出净额（后端校验）。
  */
-export async function transferBudgetInAction(periodType, periodKey, sourceType, sourceId, amountYuan, note = '', idemKey) {
+export async function transferBudgetInAction(periodType, periodKey, sourceType, sourceId, amountYuan, note = '', idemKey, refOutId) {
   ENSURE_LOGGED_IN()
   try {
     const amountFen = yuanToFen(amountYuan)
     const res = await transferBudgetIn({
       period_type: periodType, period_key: periodKey,
       source_type: sourceType, source_id: sourceId || null,
-      amount: amountFen, note, idem_key: idemKey || newIdemKey()
+      amount: amountFen, note, idem_key: idemKey || newIdemKey(),
+      ref_out_id: refOutId || null
     })
     await Promise.all([loadSavingsPoolAfter(res), loadAssetAccounts()])
     return res

@@ -26,6 +26,7 @@ export {
   transferBudgetOut,
   transferBudgetIn,
   listBudgetTransfers,
+  updateSettings,
   depositWishFromSavings,
   withdrawWishToSurplus,
   withdrawWishToAccount,

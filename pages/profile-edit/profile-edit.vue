@@ -1,10 +1,6 @@
 <template>
   <view class="edit-page">
-    <view class="nav-bar">
-      <view class="nav-back" @click="goBack"><text class="nav-back-icon">‹</text></view>
-      <text class="nav-title">编辑资料</text>
-      <view style="width: 48rpx" />
-    </view>
+    <PageHeader title="编辑资料" @back="goBack" />
 
     <view class="avatar-section">
       <image class="avatar-preview" :src="previewAvatar || defaultAvatar" mode="aspectFill" />
@@ -35,6 +31,7 @@
 import { ref, computed } from 'vue'
 import { useUserStore } from '@/stores/user.js'
 import { cdn } from '@/utils/cdn.js'
+import PageHeader from '@/components/PageHeader.vue'
 
 const { state, updateProfile } = useUserStore()
 

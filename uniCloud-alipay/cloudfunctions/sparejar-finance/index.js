@@ -291,13 +291,15 @@ exports.main = async (event, context) => {
           target_id: data.target_id,
           amount: data.amount,
           note: data.note,
-          idem_key: data.idem_key
+          idem_key: data.idem_key,
+          fund_account_id: data.fund_account_id
         }))
 
       case 'transferBudgetIn':
         if (!data.period_type || !data.period_key || !data.source_type || !data.amount) {
           return fail('period_type, period_key, source_type and amount are required')
         }
+        if (!data.ref_out_id) return fail('ref_out_id is required')
         return ok(await dbApi.transferBudgetIn(userId, {
           period_type: data.period_type,
           period_key: data.period_key,
@@ -305,7 +307,8 @@ exports.main = async (event, context) => {
           source_id: data.source_id,
           amount: data.amount,
           note: data.note,
-          idem_key: data.idem_key
+          idem_key: data.idem_key,
+          ref_out_id: data.ref_out_id
         }))
 
       case 'listBudgetTransfers':

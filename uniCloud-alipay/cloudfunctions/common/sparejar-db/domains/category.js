@@ -139,7 +139,11 @@ const SETTINGS_WRITABLE = [
   'pending_amount_fen',
   'pending_year_strategy',
   'pending_month_strategy',
-  'overrides'
+  'overrides',
+  // 预算资金来源模式：'quota'=额度模式（池不对应真实账户，默认，向后兼容）
+  //                    'fund' =资金模式（池绑定真实账户，转出自动从该账户扣）
+  'budget_fund_mode',
+  'budget_fund_account_id'
 ]
 
 /**

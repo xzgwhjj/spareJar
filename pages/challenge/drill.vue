@@ -1,11 +1,7 @@
 <template>
   <view class="drill-page">
     <!-- 顶部自定义导航：返回按钮与微信胶囊垂直居中对齐 -->
-    <view class="topbar" :style="{ paddingTop: pagePaddingTop }">
-      <view class="back-btn" @click="goBack"><text>←</text></view>
-      <text class="topbar-title">{{ yearKey }} 年度挑战</text>
-      <view style="width: 36px" />
-    </view>
+    <PageHeader :title="yearKey + ' 年度挑战'" @back="goBack" />
 
     <!-- 待：右下角加一个小狗的图标，小狗翻日历 -->
     <!-- 顶部满宽年卡片 -->
@@ -216,6 +212,7 @@ import { useUserStore } from "@/stores/user.js";
 import { requireLogin } from '@/utils/guard.js';
 import { formatFen } from "@/utils/money.js";
 import { formatYearKey, formatMonthKey } from "@/utils/date.js";
+import PageHeader from '@/components/PageHeader.vue';
 
 const store = useUserStore();
 const yearKey = ref(formatYearKey());

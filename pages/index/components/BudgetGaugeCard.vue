@@ -42,7 +42,7 @@
     <!-- 罐体 + 悬浮 HUD -->
     <view class="jar-hud-area">
       <!-- 存钱罐 SVG -->
-      <view class="jar-wrapper" :style="jarStyle" v-if="false">
+      <view class="jar-wrapper" :style="jarStyle">
         <SavingsJar
           :pct="pct"
           :is-over="isOver"
@@ -103,8 +103,6 @@
           <view class="gauge-row" :class="{ 'is-over': isOver }">
             <text class="gauge-row-name">今日</text>
             <view class="gauge-track" :class="{ 'loop-bar': !hasLimit }">
-              <!-- 循环模式下的粒子拖尾光点（已设限额时隐藏） -->
-              <view v-if="!hasLimit" class="bar-head" />
               <view class="gauge-fill" :style="dayFillStyle" />
             </view>
             <text class="gauge-row-pct">{{
@@ -828,38 +826,15 @@ const goLimitSetting = () => {
         .gauge-fill {
           transition: none;
           width: 0;
+          // 比进度态(40rpx)略细一点点，仍明显粗于 16rpx 总轨道
+          height: 36rpx;
+          margin-top: -18rpx;
           // 连续顺滑流动（ease-in-out 首尾柔和、中段匀速）
           animation: bar-loop-kf 10s ease-in-out infinite;
           will-change: width, transform;
           transform-origin: left center;
           // 液态形变：沿 x 轴轻微拉伸回弹，像被拉动的液柱
           animation-composition: add;
-        }
-
-        // 粒子拖尾光点：跟随进度头部移动 + 模糊拖尾
-        .bar-head {
-          position: absolute;
-          top: 50%;
-          // 居中到进度条头部位置（与 gauge-fill 右端重合，交融无边界）
-          left: 0;
-          width: 30rpx;
-          height: 30rpx;
-          margin-top: -15rpx;
-          margin-left: -15rpx;
-          border-radius: 50%;
-          // 毛玻璃：半透明白底 + 背景模糊
-          background: rgba(255, 255, 255, 0.32);
-          backdrop-filter: blur(10rpx);
-          -webkit-backdrop-filter: blur(10rpx);
-          // 滤色混合：与下方绿色进度条颜色叠加交融，弱化交界
-          mix-blend-mode: screen;
-          // 多层柔光晕开，边界虚化、无硬边
-          box-shadow: 0 0 10rpx 4rpx rgba(255, 255, 255, 0.55),
-            0 0 22rpx 10rpx rgba(var(--brand-rgb), 0.55),
-            inset 0 0 8rpx 2rpx rgba(255, 255, 255, 0.6);
-          animation: bar-head-kf 10s ease-in-out infinite,
-            bar-pulse-kf 1.6s ease-in-out infinite;
-          will-change: transform, opacity;
         }
       }
       // 连续顺滑流动：单条缓动 0%→100%，无分段停顿
@@ -882,29 +857,6 @@ const goLimitSetting = () => {
         }
         50% {
           box-shadow: 0 0 16rpx 2rpx rgba(var(--brand-rgb), 0.28);
-        }
-      }
-
-      // 光点跟随头部（与进度条连续流动同步）
-      @keyframes bar-head-kf {
-        0% {
-          left: 0%;
-        }
-        100% {
-          left: 100%;
-        }
-      }
-
-      // 光点自身呼吸脉冲，强化方向反馈
-      @keyframes bar-pulse-kf {
-        0%,
-        100% {
-          opacity: 0.85;
-          transform: scale(0.9);
-        }
-        50% {
-          opacity: 1;
-          transform: scale(1.15);
         }
       }
     }

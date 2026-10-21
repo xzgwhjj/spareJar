@@ -5,11 +5,7 @@
       <view class="aurora-top-halo" />
     </view>
 
-    <view class="nav-bar">
-      <view class="nav-back" @click="goBack"><text>‹</text></view>
-      <text class="nav-title">通知设置</text>
-      <view class="nav-placeholder" />
-    </view>
+    <PageHeader title="通知设置" @back="goBack" />
 
     <view class="notify-body">
       <text class="section-tip">开启后，在授权范围内通过微信订阅消息提醒你（同类每日最多 1 条）。</text>
@@ -66,6 +62,7 @@ import { useUserStore } from '@/stores/user.js';
 import { requireLogin } from '@/utils/guard.js';
 import { updateSettings } from '@/api/sparejar.js';
 import { recordSubscribeAuthAction } from '@/stores/user.js';
+import PageHeader from '@/components/PageHeader.vue';
 
 const { state, loadSettings } = useUserStore();
 

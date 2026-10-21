@@ -1,11 +1,7 @@
 <template>
   <view class="wish-detail-page">
     <!-- 顶部栏（参考 asset-detail 的 topbar：paddingTop 对齐胶囊底部，内部垂直居中） -->
-    <view class="detail-topbar" :style="{ paddingTop: pagePaddingTop }">
-      <view class="back-btn" @click="goBack"><text>←</text></view>
-      <text class="topbar-title">心愿详情</text>
-      <view class="topbar-placeholder" />
-    </view>
+    <PageHeader title="心愿详情" @back="goBack" />
 
     <!-- 顶部封面 -->
     <view
@@ -231,6 +227,7 @@ import { useUserStore } from "@/stores/user.js";
 import { advanceWishPhaseAction } from "@/stores/wish.js";
 import { getCloudTempUrls } from "@/utils/cdn.js";
 import { formatFen } from "@/utils/money.js";
+import PageHeader from '@/components/PageHeader.vue';
 
 /* ===== 通用配色工具（与 wish.vue 保持一致） ===== */
 function hexToRgb(hex) {

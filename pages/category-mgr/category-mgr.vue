@@ -1,10 +1,10 @@
 <template>
   <view class="cat-page" data-cmp="CategoryMgr">
-    <view class="topbar">
-      <view class="back-btn" @click="goBack"><text>←</text></view>
-      <text class="topbar-title">分类管理</text>
-      <view class="add-btn" @click="openCreate"><text>＋</text></view>
-    </view>
+    <PageHeader title="分类管理" @back="goBack">
+      <template #right>
+        <view class="add-btn" @click="openCreate"><text>＋</text></view>
+      </template>
+    </PageHeader>
 
     <!-- 支出/收入 Tab -->
     <view class="type-tabs">
@@ -179,6 +179,7 @@ import {
   reorderCategories
 } from '@/api/sparejar.js'
 import { createCloudImageResolver } from '@/utils/cdn.js'
+import PageHeader from '@/components/PageHeader.vue'
 
 const userStore = useUserStore()
 // cloud:// 需解析成临时 URL 才能被 <image> 渲染；onShow 重新解析以撑过切后台过期

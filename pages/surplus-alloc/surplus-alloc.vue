@@ -1,10 +1,6 @@
 <template>
   <view class="alloc-page" data-cmp="SurplusAlloc">
-    <view class="topbar">
-      <view class="back-btn" @tap="goBack"><text>←</text></view>
-      <text class="topbar-title">盈余分配</text>
-      <view style="width: 72rpx" />
-    </view>
+    <PageHeader title="盈余分配" @back="goBack" />
 
     <scroll-view
       class="page-scroll"
@@ -138,6 +134,7 @@
             :min="0"
             :max="maxYuan"
             :step="1"
+            :block-size="20"
             activeColor="#25cc5d"
             backgroundColor="rgba(194,242,200,0.3)"
             blockColor="#25cc5d"
@@ -145,6 +142,25 @@
             @change="onSliderChange"
           />
           <text class="amount-remain">本次存入后，结余池仍剩 ¥{{ remainText }}</text>
+        </view>
+
+        <!-- 资金来源（月/年）：把预算额度转成真实资金时，钱从哪个账户扣 -->
+        <view v-if="!isDayDim && selectedTarget !== 'roll_over'" class="target-detail">
+          <view class="picker-field" @tap="openPicker('fund')">
+            <image
+              class="picker-icon"
+              :src="cdn('/app_static/images/icon_save_to_account.png')"
+              mode="aspectFit"
+            />
+            <view class="picker-text">
+              <text class="picker-name">资金来源 · {{ fundOptionLabel }}</text>
+              <text class="picker-sub">{{
+                fundOptionSub || "选具体账户则转出时从该账户扣；不选则只按额度记账"
+              }}</text>
+            </view>
+            <text class="picker-arrow">›</text>
+          </view>
+          <text v-if="fundLimitHint" class="fund-limit-hint">{{ fundLimitHint }}</text>
         </view>
       </view>
 
@@ -181,29 +197,54 @@
         <text class="history-arrow">›</text>
       </view>
 
-      <!-- 确认按钮 -->
-      <view v-if="hasSurplus" style="padding: 40rpx 32rpx 60rpx">
-        <view
-          class="confirm-btn"
-          :class="{ loading: allocating, disabled: !canConfirm }"
-          @tap="confirmAlloc"
-        >
-          <text>{{ allocating ? "处理中…" : "确认分配" }}</text>
-        </view>
-      </view>
+      <!-- 底部留白，避免最后一项贴在固定按钮栏上 -->
+      <view style="height: 32rpx" />
     </scroll-view>
 
-    <!-- 心愿/账户选择弹窗 -->
+    <!-- 确认按钮：固定底部，不随内容滚动 -->
+    <view v-if="hasSurplus" class="confirm-bar">
+      <view
+        class="confirm-btn"
+        :class="{ loading: allocating, disabled: !canConfirm }"
+        @tap="confirmAlloc"
+      >
+        <text>{{ allocating ? "处理中…" : "确认分配" }}</text>
+      </view>
+    </view>
+
+    <!-- 心愿/账户/资金来源选择弹窗 -->
     <view v-if="activePicker" class="picker-mask" @tap="closePicker">
       <view class="picker-sheet" @tap.stop>
         <view class="picker-sheet-head">
           <text class="picker-sheet-title">{{
-            activePicker === "wish" ? "选择存入的心愿" : "选择存入的账户"
+            activePicker === "wish"
+              ? "选择存入的心愿"
+              : activePicker === "fund"
+              ? "选择资金来源"
+              : "选择存入的账户"
           }}</text>
           <text class="picker-sheet-close" @tap="closePicker">✕</text>
         </view>
         <scroll-view class="picker-sheet-list" scroll-y>
-          <template v-if="activePicker === 'wish'">
+          <template v-if="activePicker === 'fund'">
+            <view
+              v-for="o in fundOptions"
+              :key="o.key"
+              class="picker-opt"
+              :class="{ active: fundAccountId === o.key }"
+              @tap="pickFund(o.key)"
+            >
+              <text class="picker-opt-name">{{ o.name }}</text>
+              <text class="picker-opt-sub">{{ o.sub }}</text>
+              <image
+                v-if="fundAccountId === o.key"
+                class="picker-opt-check"
+                :src="cdn('/app_static/images/icon_selected.png')"
+                mode="aspectFit"
+              />
+            </view>
+          </template>
+          <template v-else-if="activePicker === 'wish'">
             <view
               v-for="w in wishes"
               :key="w._id"
@@ -215,7 +256,12 @@
               <text class="picker-opt-sub"
                 >已存 ¥{{ formatFen(w.saved_amount || 0) }}</text
               >
-              <text v-if="pickerWishId === w._id" class="picker-opt-check">✓</text>
+              <image
+                v-if="pickerWishId === w._id"
+                class="picker-opt-check"
+                :src="cdn('/app_static/images/icon_selected.png')"
+                mode="aspectFit"
+              />
             </view>
             <view v-if="!wishes.length" class="picker-empty"
               >暂无心愿，请先到心愿页创建</view
@@ -233,7 +279,12 @@
               <text class="picker-opt-sub"
                 >余额 ¥{{ formatFen(a.current_balance || 0) }}</text
               >
-              <text v-if="pickerAccountId === a._id" class="picker-opt-check">✓</text>
+              <image
+                v-if="pickerAccountId === a._id"
+                class="picker-opt-check"
+                :src="cdn('/app_static/images/icon_selected.png')"
+                mode="aspectFit"
+              />
             </view>
             <view v-if="!accounts.length" class="picker-empty"
               >暂无资产账户，请先到资产页创建</view
@@ -254,6 +305,7 @@ import { useUserStore } from "@/stores/user.js";
 import { formatFen } from "@/utils/money.js";
 import { cdn } from "@/utils/cdn.js";
 import NumInput from "@/components/NumInput.vue";
+import PageHeader from '@/components/PageHeader.vue';
 import { todayDateKey } from "@/utils/date.js";
 
 const {
@@ -268,6 +320,7 @@ const {
   depositSavingsFromSurplusAction,
   depositAccountFromSurplusAction,
   transferBudgetOutAction,
+  updateSettingsAction,
   monthPoolRemainingFen,
   yearPoolRemainingFen,
   pendingRolloverFen,
@@ -326,6 +379,77 @@ const selectedWishId = ref("");
 const selectedAccountId = ref("");
 const accounts = computed(() => (Array.isArray(state.assets) ? state.assets : []));
 
+// —— 资金来源（仅月/年维度）——
+// 把预算额度转成真实资金时，钱从哪个账户扣。一个字段表达全部，没有第二处真相：
+//   选具体账户        → 真实侧内部转账（来源 −amt → 目标 +amt），全局守恒；
+//   选「不使用资金来源」→ 额度语义，只让目标入账（默认，适合不记真实账户的用户）。
+const FUND_NONE_KEY = "__none__";
+const FUND_MEMORY_KEY = "budget_fund_default";
+// 上次选择（本地存储，立即生效）；账户被删会失效，自动回退到云端默认
+const fundAccountId = ref("");
+const fundMemoryId = () => {
+  try {
+    return uni.getStorageSync(FUND_MEMORY_KEY) || "";
+  } catch (e) {
+    return "";
+  }
+};
+const fundRemember = (id) => {
+  try {
+    if (id && id !== FUND_NONE_KEY) uni.setStorageSync(FUND_MEMORY_KEY, id);
+    else uni.removeStorageSync(FUND_MEMORY_KEY);
+  } catch (e) {
+    /* 忽略存储失败，不影响主流程 */
+  }
+};
+// 云端默认（跨设备）：budget_fund_account_id；为空 = 不使用资金来源
+const fundBoundId = computed(
+  () => (state.settings && state.settings.budget_fund_account_id) || ""
+);
+// 默认资金来源：云端默认（有效）→ 本地记忆 → 「不使用资金来源」
+const fundDefaultId = computed(() => {
+  if (!isDayDim.value && fundBoundId.value) {
+    if (accounts.value.some((a) => a._id === fundBoundId.value)) return fundBoundId.value;
+  }
+  const mem = fundMemoryId();
+  if (mem && (mem === FUND_NONE_KEY || accounts.value.some((a) => a._id === mem)))
+    return mem;
+  return FUND_NONE_KEY;
+});
+const fundAccount = computed(
+  () => accounts.value.find((a) => a._id === fundAccountId.value) || null
+);
+// 资金来源选项：「不使用资金来源」+ 全部资产账户
+const fundOptions = computed(() => [
+  { key: FUND_NONE_KEY, name: "不使用资金来源", sub: "仅按额度记账，不扣任何账户" },
+  ...accounts.value.map((a) => ({
+    key: a._id,
+    name: a.name,
+    sub: "余额 ¥" + formatFen(a.current_balance || 0),
+  })),
+]);
+const fundOptionLabel = computed(() => {
+  const o = fundOptions.value.find((x) => x.key === fundAccountId.value);
+  return o ? o.name : "请选择资金来源";
+});
+const fundOptionSub = computed(() => {
+  const o = fundOptions.value.find((x) => x.key === fundAccountId.value);
+  if (!o) return "";
+  // 与云端默认一致时标注“默认”，让用户知道不用每次改
+  if (fundAccountId.value !== FUND_NONE_KEY && fundAccountId.value === fundBoundId.value)
+    return `${o.sub} · 默认来源`;
+  return o.sub;
+});
+// 资金来源余额（分）；不使用资金来源时不构成上限
+const fundBalanceFen = computed(() => {
+  if (!isDayDim.value && fundAccountId.value === FUND_NONE_KEY) return Infinity;
+  const a = fundAccount.value;
+  return a ? Math.max(0, Number(a.current_balance) || 0) : Infinity;
+});
+const fundActive = computed(
+  () => !isDayDim.value && fundAccountId.value !== FUND_NONE_KEY && !!fundAccount.value
+);
+
 // 心愿/账户选择弹窗
 const activePicker = ref("");
 const openPicker = (type) => {
@@ -366,6 +490,31 @@ const pickAccount = (a) => {
   selectedAccountId.value = a._id;
   closePicker();
 };
+// 选择资金来源：记住选择（本地立即生效 + 云端持久化，跨设备一致），并按新上限重钳金额
+const pickFund = (key) => {
+  fundAccountId.value = key;
+  fundRemember(key);
+  closePicker();
+  setAmountYuan(amountYuan.value);
+  // 云端持久化默认值：选具体账户 → 记账户 ID；选"不使用" → 置空
+  const bound = key && key !== FUND_NONE_KEY ? key : null;
+  updateSettingsAction({ budget_fund_account_id: bound }).catch(() => {
+    /* 云端失败不影响本次使用，本地记忆仍生效 */
+  });
+};
+// 账户列表就绪后初始化默认资金来源（上次选择 → 我的钱包 → 第一个账户）
+let fundInited = false;
+watch(
+  fundDefaultId,
+  (id) => {
+    if (fundInited || !id) return;
+    fundAccountId.value = id;
+    fundInited = true;
+  },
+  { immediate: true }
+);
+// 资金来源变化（切换/账户刷新）→ 金额按新上限重钳
+watch([fundAccountId, fundBalanceFen], () => setAmountYuan(amountYuan.value));
 // 维度后到纠正：若非日维度却停留在"滚存次日"，改回存款池
 watch(isDayDim, (day) => {
   if (!day && selectedTarget.value === "roll_over") selectedTarget.value = "savings_pool";
@@ -392,7 +541,20 @@ const poolRemainingFen = computed(() => {
 
 // 可用金额：以本次会话剩余为准（初始=期间池剩余），逐笔扣减
 const remainingFen = ref(0);
-const maxFen = computed(() => Math.max(0, remainingFen.value));
+// 实际上限 = min(池剩余, 资金来源余额)；不使用资金来源时只受池剩余限制
+const maxFen = computed(() => {
+  const pool = Math.max(0, remainingFen.value);
+  if (isDayDim.value) return pool;
+  if (!Number.isFinite(fundBalanceFen.value)) return pool;
+  return Math.min(pool, fundBalanceFen.value);
+});
+// 当前是哪个条件在限制上限（用于提示用户）
+const fundLimitHint = computed(() => {
+  if (isDayDim.value || !fundActive.value) return "";
+  if (fundBalanceFen.value < Math.max(0, remainingFen.value))
+    return `受「${fundAccount.value ? fundAccount.value.name : "资金来源"}」余额限制`;
+  return "";
+});
 const maxYuan = computed(() => Math.floor(maxFen.value / 100));
 const maxYuanText = computed(() => formatFen(maxFen.value));
 const savingsPoolText = computed(() =>
@@ -481,13 +643,16 @@ const onPercentInput = (e) => {
 // 切换目标时重置金额
 watch(selectedTarget, () => setAmountYuan(0));
 
-// 确认按钮可用性：滚存整笔无需金额；其它需金额>0，且心愿/账户必须已选
+// 确认按钮可用性：滚存整笔无需金额；其它需金额>0，且心愿/账户必须已选；
+// 月/年维度还要求资金来源已选（账户余额不足时由 maxFen 钳制成 0，自然禁用）
 const canConfirm = computed(() => {
   if (!hasSurplus.value) return false;
   if (selectedTarget.value === "roll_over") return true;
   if (amountFen.value <= 0) return false;
   if (selectedTarget.value === "wish" && !selectedWishId.value) return false;
   if (selectedTarget.value === "account" && !selectedAccountId.value) return false;
+  // 月/年：必须已选资金来源（默认我的钱包，也可显式选"不使用资金来源"）
+  if (!isDayDim.value && !fundAccountId.value) return false;
   return true;
 });
 
@@ -524,7 +689,9 @@ const confirmAlloc = async () => {
           selectedTarget.value,
           tid,
           yuan,
-          note
+          note,
+          "",
+          fundActive.value ? fundAccountId.value : null
         );
         await refreshTodayDashboard(true);
       } else if (selectedTarget.value === "wish") {
@@ -579,6 +746,9 @@ onMounted(async () => {
     setAmountYuan(0);
     if (wishes.value.length) selectedWishId.value = wishes.value[0]._id;
     if (accounts.value.length) selectedAccountId.value = accounts.value[0]._id;
+    // 初始化资金来源默认值（云端默认 → 本地记忆 → 不使用资金来源）
+    if (!fundAccountId.value && fundDefaultId.value)
+      fundAccountId.value = fundDefaultId.value;
   } catch (err) {
     console.error("[surplus-alloc] 加载失败", err);
   }
@@ -614,12 +784,28 @@ onMounted(async () => {
   overflow: hidden;
 }
 
+// 滚动区：占满剩余高度；min-height:0 让 flex 子项可被压缩，给固定按钮栏让位
+.page-scroll {
+  flex: 1;
+  min-height: 0;
+}
+
+// 确认按钮栏：固定底部，不随内容滚动
+.confirm-bar {
+  flex-shrink: 0; // 不被 scroll-view 的 flex:1 挤出屏幕
+  padding: 20rpx 32rpx;
+  // 底部安全区：iPhone 小黑条/手势条（旧 iOS 用 constant 兜底）
+  padding-bottom: calc(20rpx + constant(safe-area-inset-bottom));
+  padding-bottom: calc(20rpx + env(safe-area-inset-bottom));
+  background: var(--sa-white-85);
+  border-top: 2rpx solid var(--sa-divider);
+}
+
 .topbar {
   display: flex;
   align-items: center;
   justify-content: space-between;
   padding: 88rpx 32rpx 20rpx;
-
   .back-btn {
     @include sj-flex-center;
     width: 72rpx;
@@ -814,6 +1000,7 @@ onMounted(async () => {
 
 // —— 目标详情 ——
 .target-detail {
+  margin-top: 16rpx;
   margin-bottom: 32rpx;
 }
 .detail-title {
@@ -960,6 +1147,13 @@ onMounted(async () => {
   font-size: 40rpx;
   color: var(--sa-caret);
 }
+// 资金来源余额成为瓶颈时的提示
+.fund-limit-hint {
+  display: block;
+  margin-top: 12rpx;
+  font-size: 22rpx;
+  color: var(--sa-muted);
+}
 
 // —— 底部选择弹窗 ——
 .picker-mask {
@@ -1004,6 +1198,9 @@ onMounted(async () => {
   &-list {
     max-height: 56vh;
     padding: 16rpx 24rpx 32rpx;
+    // 底部安全区：iPhone 小黑条/手势条（旧 iOS 用 constant 兜底）
+    padding-bottom: calc(32rpx + constant(safe-area-inset-bottom));
+    padding-bottom: calc(32rpx + env(safe-area-inset-bottom));
   }
 }
 .picker-opt {
@@ -1033,9 +1230,9 @@ onMounted(async () => {
   color: var(--ink4);
 }
 .picker-opt-check {
-  font-size: 30rpx;
-  color: var(--g5);
-  font-weight: 800;
+  width: 36rpx;
+  height: 36rpx;
+  flex-shrink: 0;
 }
 .picker-empty {
   text-align: center;
