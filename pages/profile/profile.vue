@@ -468,6 +468,7 @@
     <!-- 全局数字键盘（单例）：由 main.js 全局注册 -->
     <amount-keyboard />
   </view>
+<Toast />
 </template>
 
 <script setup>
@@ -783,6 +784,20 @@ async function toggleMeal() {
     return;
   }
   const next = !mealEnabled.value;
+  // 关闭前二次确认：停用功能但保留历史餐次与热量数据
+  if (!next) {
+    const ok = await new Promise((resolve) => {
+      uni.showModal({
+        title: "关闭餐饮轻记录",
+        content: "关闭后不再记录餐次和热量，历史数据会保留，重新开启后继续显示。",
+        confirmText: "仍要关闭",
+        cancelText: "取消",
+        confirmColor: "#25cc5d",
+        success: (r) => resolve(!!r.confirm),
+      });
+    });
+    if (!ok) return;
+  }
   try {
     await updateSettings({ meal_tracking_enabled: next });
     await loadSettings();

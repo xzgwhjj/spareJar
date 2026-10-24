@@ -76,7 +76,10 @@
       <view class="scan-dock">
         <view class="dock-slot">
           <view class="dock-action" hover-class="dock-action--press" @click="pickAndRecognize('album')">
-            <view class="album-glyph" />
+            <view class="album-icon">
+              <image class="album-frame" :src="cdn('app_static/images/icon_album_frame.png')" mode="aspectFit" />
+              <image class="album-overlay" :src="cdn('app_static/images/icon_album.png')" mode="aspectFit" />
+            </view>
             <text class="dock-action-text">相册</text>
           </view>
         </view>
@@ -85,24 +88,13 @@
           <view class="shutter-core" />
         </view>
         <view class="dock-slot">
-          <view class="dock-action dock-action--center" hover-class="dock-action--press" @click="nextTip">
-            <view class="hint-dots">
-              <view v-for="(t, i) in SCAN_TIPS" :key="i" class="hint-dot" :class="{ on: i === tipIndex }" />
+          <view class="flash-action" :class="{ on: flashOn }" hover-class="flash-action--press" @click="flashOn = !flashOn">
+            <view class="flash-icon">
+              <image class="flash-glyph" :src="flashOn ? cdn('app_static/images/icon_fill_lighting.png') : cdn('app_static/images/icon_fill_light.png')" mode="aspectFit" />
             </view>
-            <text class="dock-action-text">提示</text>
+            <text class="flash-text">{{ flashOn ? '补光中' : '补光' }}</text>
           </view>
         </view>
-      </view>
-
-      <!-- 补光开关：移到下方悬浮，位于底部操作坞上方 -->
-      <view
-        class="floating-flash"
-        :class="{ on: flashOn }"
-        hover-class="hud-btn--press"
-        @click="flashOn = !flashOn"
-      >
-        <view class="hud-bolt" />
-        <text class="hud-btn-text">{{ flashOn ? '补光开' : '补光关' }}</text>
       </view>
 
       <!-- 快门闪白 -->
@@ -123,7 +115,6 @@
               <view class="scan-corner scan-corner--br" />
             </view>
           </view>
-          <view class="analy-ring" />
         </view>
 
         <text class="analy-num">{{ Math.round(progress) }}<text class="analy-num-unit">%</text></text>
@@ -287,6 +278,7 @@
     <!-- 全局数字键盘（单例）：由 main.js 全局注册 -->
     <amount-keyboard />
   </view>
+<Toast />
 </template>
 
 <script setup>
@@ -297,6 +289,7 @@ import { setOcrPrefill } from '@/stores/ocrPrefill.js'
 import { yuanToFen, fenToYuanString } from '@/utils/money.js'
 import { todayDateKey } from '@/utils/date.js'
 import PageHeader from '@/components/PageHeader.vue'
+import { cdn } from '@/utils/cdn.js'
 
 const userStore = useUserStore()
 
@@ -363,11 +356,6 @@ function startTips() {
 function stopTips() {
   clearInterval(tipTimer)
 }
-function nextTip() {
-  tipIndex.value = (tipIndex.value + 1) % SCAN_TIPS.length
-  startTips() // 手动切换后重置计时，避免立刻又跳
-}
-
 // ══════════════ 快门闪白 ══════════════
 const flashPulse = ref(false)
 function doShutter() {
@@ -433,7 +421,21 @@ async function uploadToCloud(filePath) {
   const ext = (filePath.split('.').pop() || 'png').split('?')[0].toLowerCase()
   const cloudPath = `ocr/${uid}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`
   const up = await uniCloud.uploadFile({ filePath: filePath, cloudPath })
-  return (up && (up.url || up.fileID)) || ''
+  const fileID = up && up.fileID
+  if (!fileID && !up.url) {
+    console.warn('[ocr] uploadToCloud: 上传未返回 url/fileID', up)
+    return ''
+  }
+  // 优先用直链 url；只有 fileID 时换临时 url，确保前端可展示、后端可读
+  if (up.url) return up.url
+  try {
+    const tmp = await uniCloud.getTempFileURL({ fileList: [fileID] })
+    const item = (tmp && tmp.fileList && tmp.fileList[0]) || {}
+    return item.tempFileURL || fileID
+  } catch (e) {
+    console.warn('[ocr] uploadToCloud: getTempFileURL 失败，回退 fileID', e)
+    return fileID
+  }
 }
 
 async function pickAndRecognize(sourceType) {
@@ -714,8 +716,7 @@ onUnmounted(() => {
     .scan-grid,
     .readout-dot,
     .analy-sweep,
-    .shutter-flash,
-    .analy-ring {
+    .shutter-flash {
       animation: none !important;
     }
     .receipt-parallax {
@@ -1104,56 +1105,85 @@ onUnmounted(() => {
         letter-spacing: 1rpx;
       }
     }
-    // 相册图标：CSS 画的图库外形
-    .album-glyph {
+    // 相册图标：CDN 图（frame 底图 + album 叠图，叠图循环渐显渐出）
+    .album-icon {
       position: relative;
-      width: 54rpx;
-      height: 44rpx;
-      border: 3rpx solid var(--ink3);
-      border-radius: 10rpx;
+      width: 72rpx;
+      height: 72rpx;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.78);
+      border: 2rpx solid var(--g2);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 0 3rpx rgba(0, 0, 0, 0.18) inset;
+      overflow: hidden;
 
-      &::before {
-        content: '';
+      .album-frame,
+      .album-overlay {
         position: absolute;
-        left: 9rpx;
-        bottom: 5rpx;
-        width: 0;
-        height: 0;
-        border-left: 8rpx solid transparent;
-        border-right: 8rpx solid transparent;
-        border-bottom: 13rpx solid var(--ink3);
+        left: 50%;
+        top: 50%;
+        width: 52rpx;
+        height: 52rpx;
+        transform: translate(-50%, -50%);
       }
-      &::after {
-        content: '';
-        position: absolute;
-        right: 7rpx;
-        top: 7rpx;
-        width: 7rpx;
-        height: 7rpx;
-        border-radius: 50%;
-        background: var(--ink3);
+      .album-overlay {
+        animation: album-breathe 2.4s ease-in-out infinite;
       }
     }
-    .hint-dots {
+    @keyframes album-breathe {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.3; }
+    }
+    // 补光开关：圆形发光图标 + 文字（示例的 checkbox+svg 在小程序不可用，改用 CSS 闪电 + on 态辉光；文字保留，开启显示"补光中"）
+    .flash-action {
       display: flex;
-      gap: 6rpx;
-      height: 10rpx;
+      flex-direction: column;
       align-items: center;
+      gap: 8rpx;
+      cursor: pointer;
+      transition: transform 0.16s ease;
 
-      .hint-dot {
-        width: 10rpx;
-        height: 10rpx;
-        border-radius: 50%;
-        background: var(--ink4);
-        transition: all 0.3s ease;
-
-        &.on {
-          width: 22rpx;
-          border-radius: 999rpx;
-          background: var(--g5);
-          box-shadow: 0 0 10rpx rgba(37, 204, 93, 0.6);
-        }
+      &--press {
+        transform: scale(0.92);
       }
+    }
+    .flash-icon {
+      width: 72rpx;
+      height: 72rpx;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.78);
+      border: 2rpx solid var(--g2);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 0 3rpx rgba(0, 0, 0, 0.18) inset;
+      transition: background 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+
+      .flash-glyph {
+        width: 38rpx;
+        height: 38rpx;
+        transition: filter 0.2s ease;
+      }
+    }
+    .flash-action.on .flash-icon {
+      background: var(--g5);
+      border-color: #fff;
+      box-shadow: 0 0 4rpx var(--g5) inset, 0 0 12rpx var(--g5), 0 0 32rpx rgba(37, 204, 93, 0.6);
+
+      .flash-glyph {
+        filter: drop-shadow(0 0 6rpx rgba(255, 255, 255, 0.9));
+      }
+    }
+    .flash-text {
+      font-size: 21rpx;
+      font-weight: 700;
+      color: var(--ink3);
+      letter-spacing: 1rpx;
+    }
+    .flash-action.on .flash-text {
+      color: var(--g5);
     }
     // 快门：白环 + 品牌绿芯 + 白点（与滑块的"白-绿-白"同语言）
     .dock-shutter {
@@ -1193,55 +1223,6 @@ onUnmounted(() => {
       }
     }
   }
-  // 补光开关：悬浮于底部操作坞上方（右下角，拇指易触达）
-  .floating-flash {
-    position: absolute;
-    right: 40rpx;
-    bottom: calc(248rpx + env(safe-area-inset-bottom));
-    z-index: 3;
-    display: flex;
-    align-items: center;
-    gap: 8rpx;
-    height: 60rpx;
-    padding: 0 22rpx;
-    border-radius: 999rpx;
-    background: rgba(255, 255, 255, 0.85);
-    border: 2rpx solid var(--g2);
-    cursor: pointer;
-    transition: transform 0.16s ease, background 0.2s ease;
-
-    .hud-bolt {
-      width: 0;
-      height: 0;
-      border-left: 9rpx solid transparent;
-      border-right: 9rpx solid transparent;
-      border-bottom: 18rpx solid var(--ink4);
-      transform: skewX(-12deg);
-    }
-    .hud-btn-text {
-      font-size: 21rpx;
-      font-weight: 700;
-      color: var(--ink2);
-      letter-spacing: 1rpx;
-    }
-    &.on {
-      background: var(--g5);
-      border-color: var(--g5);
-
-      .hud-bolt {
-        border-bottom-color: #fff;
-        filter: drop-shadow(0 0 8rpx rgba(255, 255, 255, 0.9));
-      }
-      .hud-btn-text {
-        color: #fff;
-      }
-    }
-    &--press {
-      transform: scale(0.92);
-      background: #fff;
-    }
-  }
-
   .booted .scan-dock {
     opacity: 1;
     transform: translateY(0);
@@ -1320,15 +1301,15 @@ onUnmounted(() => {
   }
   .analy-orb {
     position: relative;
-    width: 260rpx;
-    height: 260rpx;
+    width: 340rpx;
+    height: 460rpx;
     @include sj-flex-center;
-    margin-bottom: 36rpx;
+    margin-bottom: 48rpx;
   }
   .analy-thumb {
     position: relative;
-    width: 200rpx;
-    height: 260rpx;
+    width: 300rpx;
+    height: 400rpx;
     border-radius: var(--radius-md);
     overflow: hidden;
     background: var(--g1);
@@ -1354,8 +1335,8 @@ onUnmounted(() => {
     }
     // 缩略图内的四角
     .analy-corners .scan-corner {
-      width: 34rpx;
-      height: 34rpx;
+      width: 44rpx;
+      height: 44rpx;
       opacity: 1;
       transform: none;
       border-width: 4rpx;
@@ -1370,39 +1351,7 @@ onUnmounted(() => {
       top: 100%;
     }
   }
-  // 旋转外环：双弧,暗示"运算中"
-  .analy-ring {
-    position: absolute;
-    inset: 0;
-    border-radius: 50%;
-    border: 3rpx transparent solid;
-    background:
-      linear-gradient(#fff, #fff) padding-box,
-      conic-gradient(
-          from 0deg,
-          transparent 0 62%,
-          var(--g4) 78%,
-          var(--g5) 92%,
-          transparent 100%
-        )
-        border-box;
-    -webkit-mask: radial-gradient(
-      farthest-side,
-      transparent calc(100% - 3rpx),
-      #000 calc(100% - 3rpx)
-    );
-    mask: radial-gradient(
-      farthest-side,
-      transparent calc(100% - 3rpx),
-      #000 calc(100% - 3rpx)
-    );
-    animation: ring-spin 1.6s linear infinite;
-  }
-  @keyframes ring-spin {
-    to {
-      transform: rotate(360deg);
-    }
-  }
+
   .analy-num {
     font-size: 72rpx;
     font-weight: 900;

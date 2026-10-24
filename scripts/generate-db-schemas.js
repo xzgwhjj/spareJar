@@ -152,7 +152,7 @@ writeSchema('user_settings', {
     notify_over_limit: { ...boolField('超额通知'), defaultValue: true },
     notify_daily_surplus: { ...boolField('日结通知'), defaultValue: true },
     notify_streak_risk: { ...boolField('挑战中断通知'), defaultValue: true },
-    meal_tracking_enabled: { ...boolField('餐饮轻记录'), defaultValue: false },
+    meal_tracking_enabled: { ...boolField('餐饮轻记录'), defaultValue: true },
     fat_loss_mode_enabled: { ...boolField('减脂模式'), defaultValue: false },
     savings_withdraw_limit_pct: { ...intField('月取出比例上限'), minimum: 1, maximum: 100 },
     over_limit_penalty_enabled: { ...boolField('虚拟超额惩罚'), defaultValue: false },

@@ -10,7 +10,7 @@
 
     <!-- 进度条 -->
     <view class="progress-row">
-      <view v-for="n in 2" :key="n" class="progress-dot" :class="{ active: step >= n }" />
+      <view v-for="n in 3" :key="n" class="progress-dot" :class="{ active: step >= n }" />
     </view>
 
     <view class="ob-body">
@@ -101,6 +101,36 @@
           </view>
         </view>
       </view>
+
+      <!-- 步骤 3：餐饮轻记录 -->
+      <view v-else-if="step === 3" class="step-wrap">
+        <image
+          class="ob-emoji"
+          :src="cdn('/app_static/images/icon_food_record.png')"
+          mode="aspectFit"
+        />
+        <text class="ob-title">顺便记录「吃」？</text>
+        <text class="ob-sub"
+          >开启「餐饮轻记录」，记账时可选早 / 午 / 晚餐并估算热量，首页用「<text
+            class="ob-keyword"
+            >钱与热量</text
+          >」双线追踪。</text
+        >
+        <view class="meal-card">
+          <view class="meal-info">
+            <text class="meal-title">餐饮轻记录</text>
+            <text class="meal-sub">餐次 + 热量 · 可随时在「我的」关闭</text>
+          </view>
+          <view
+            class="sw-switch"
+            :class="{ on: mealTracking }"
+            @click="mealTracking = !mealTracking"
+          >
+            <view class="sw-knob" :class="{ on: mealTracking }" />
+          </view>
+        </view>
+        <text class="meal-tip">默认开启，点右侧开关可关闭</text>
+      </view>
     </view>
 
     <!-- 底部操作 -->
@@ -113,10 +143,15 @@
         <view class="ghost-btn" @click="finish"><text>稍后再说</text></view>
         <view class="primary-btn" @click="saveLimit"><text>保存并进入</text></view>
       </template>
+      <template v-else-if="step === 3">
+        <view class="ghost-btn" @click="finish"><text>跳过</text></view>
+        <view class="primary-btn" @click="saveMeal"><text>完成并进入</text></view>
+      </template>
     </view>
     <!-- 数字键盘（全局单例，由 number-field 的 @tap 触发弹出） -->
     <amount-keyboard />
   </view>
+<Toast />
 </template>
 
 <script setup>
@@ -132,6 +167,8 @@ const step = ref(1);
 // 步骤 2
 const monthlySalary = ref("");
 const dailyLimit = ref("");
+// 步骤 3：餐饮轻记录（默认开启）
+const mealTracking = ref(true);
 // 当前月份天数（28/29/30/31，含闰年 2 月），按当月实际天数估算每日限额
 const currentMonthDays = computed(() => {
   const d = new Date();
@@ -177,8 +214,17 @@ async function saveLimit() {
   }
   try {
     await updateSettings({ daily_base_limit: yuan * 100 });
-    // 第 2 步（设日限额）完成后请求订阅授权（§8.6）
+    // 第 2 步（设日限额）完成后请求订阅授权（§8.6），并进入第 3 步
     requestSubscriptions();
+    step.value = 3;
+  } catch (err) {
+    uni.showToast({ title: (err && err.message) || "保存失败", icon: "none" });
+  }
+}
+
+async function saveMeal() {
+  try {
+    await updateSettings({ meal_tracking_enabled: mealTracking.value });
     await finish();
   } catch (err) {
     uni.showToast({ title: (err && err.message) || "保存失败", icon: "none" });
@@ -187,7 +233,7 @@ async function saveLimit() {
 
 async function finish() {
   try {
-    await updateOnboardingAction(2, true);
+    await updateOnboardingAction(3, true);
   } catch (_e) {}
   uni.switchTab({ url: "/pages/index/index" });
 }
@@ -460,6 +506,66 @@ if (!requireLogin("/pages/onboarding/onboarding")) {
           color: var(--g2);
         }
       }
+    }
+  }
+
+  .meal-card {
+    margin-top: 48rpx;
+    background: var(--card);
+    border: 2rpx solid var(--g2);
+    border-radius: var(--radius-sm);
+    padding: 32rpx;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 24rpx;
+
+    .meal-info {
+      display: flex;
+      flex-direction: column;
+      gap: 10rpx;
+    }
+    .meal-title {
+      font-size: 30rpx;
+      font-weight: 700;
+      color: var(--ink);
+    }
+    .meal-sub {
+      font-size: 24rpx;
+      color: var(--ink3);
+    }
+  }
+
+  .meal-tip {
+    margin-top: 28rpx;
+    text-align: center;
+    font-size: 24rpx;
+    color: var(--ink3);
+  }
+
+  .sw-switch {
+    width: 96rpx;
+    height: 56rpx;
+    border-radius: 999rpx;
+    background: rgba(0, 0, 0, 0.12);
+    padding: 6rpx;
+    flex-shrink: 0;
+    transition: background 0.2s ease;
+
+    &.on {
+      background: var(--g5, #25cc5d);
+    }
+  }
+  .sw-knob {
+    width: 44rpx;
+    height: 44rpx;
+    border-radius: 50%;
+    background: #fff;
+    box-shadow: 0 2rpx 6rpx rgba(0, 0, 0, 0.2);
+    transition: transform 0.2s ease;
+
+    &.on {
+      transform: translateX(40rpx);
     }
   }
 

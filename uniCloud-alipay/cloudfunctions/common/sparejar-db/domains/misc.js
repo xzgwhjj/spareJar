@@ -236,7 +236,7 @@ async function initUser(userId, profile = {}) {
     notify_over_limit: true,
     notify_daily_surplus: true,
     notify_streak_risk: true,
-    meal_tracking_enabled: false,
+    meal_tracking_enabled: true,
     fat_loss_mode_enabled: false,
     savings_withdraw_limit_pct: null,
     over_limit_penalty_enabled: false,

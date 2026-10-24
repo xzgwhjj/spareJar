@@ -54,6 +54,7 @@
       <view style="height:48rpx;" />
     </scroll-view>
   </view>
+<Toast />
 </template>
 
 <script setup>

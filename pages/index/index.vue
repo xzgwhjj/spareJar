@@ -130,6 +130,7 @@
     <!-- 全局数字键盘（单例）：由 main.js 全局注册 -->
     <amount-keyboard />
   </view>
+<Toast />
 </template>
 
 <script setup>
@@ -265,6 +266,33 @@ const onTotalBalancePlaceholder = () => {
 </script>
 
 <style scoped lang="scss">
+.toast-test {
+  margin: 32rpx 24rpx 8rpx;
+  padding: 24rpx;
+  border-radius: 24rpx;
+  background: var(--glass, rgba(255, 255, 255, 0.7));
+  border: 2rpx solid var(--g2, #e4ece6);
+}
+.toast-test-title {
+  display: block;
+  font-size: 24rpx;
+  color: var(--ink3, #6b8c7a);
+  margin-bottom: 16rpx;
+}
+.toast-test-row {
+  display: flex;
+  gap: 16rpx;
+}
+.toast-test-btn {
+  flex: 1;
+  text-align: center;
+  padding: 18rpx 0;
+  border-radius: 16rpx;
+  background: var(--g5, #25cc5d);
+  color: #fff;
+  font-size: 26rpx;
+  font-weight: 600;
+}
 .index-root {
   position: relative;
   min-height: 100vh;

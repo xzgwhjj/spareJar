@@ -164,6 +164,7 @@
       </view>
     </view>
   </view>
+<Toast />
 </template>
 
 <script setup>

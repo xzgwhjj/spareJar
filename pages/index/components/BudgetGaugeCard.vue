@@ -42,7 +42,7 @@
     <!-- 罐体 + 悬浮 HUD -->
     <view class="jar-hud-area">
       <!-- 存钱罐 SVG -->
-      <view class="jar-wrapper" :style="jarStyle">
+      <view class="jar-wrapper" :style="jarStyle" v-if="false">
         <SavingsJar
           :pct="pct"
           :is-over="isOver"
@@ -325,7 +325,8 @@ const cardClass = computed(() =>
 // —— 进度条填充样式 ——
 // 进度极低时也要有最小可见长度，否则 1% 只剩一丝几乎看不见；
 // 0% 不给最小长度（保持空轨，表示还没开始花）。
-const BAR_MIN_WIDTH = "100rpx";
+// 最小长度只取轨道的 ~10%（轨道约 244rpx），避免 1% 就跨出一大步。
+const BAR_MIN_WIDTH = "24rpx";
 const OVER_GRADIENT = "linear-gradient(90deg,#ffb3b3,#ff6b6b)";
 const OK_GRADIENT = "linear-gradient(90deg,#89e59c,#25cc5d)";
 const dayFillStyle = computed(() => {
@@ -778,13 +779,13 @@ const goLimitSetting = () => {
           border-radius: 999rpx;
           background: rgba(var(--brand-rgb), 0.14);
 
-          // 已完成部分：加粗突出（比轨道高 24rpx，垂直居中）
+          // 已完成部分：略粗于轨道突出显示（比轨道高 8rpx，垂直居中）
           .gauge-fill {
             position: absolute;
             left: 0;
             top: 50%;
-            margin-top: -20rpx;
-            height: 40rpx;
+            margin-top: -12rpx;
+            height: 24rpx;
             border-radius: 999rpx;
             transition: width 0.8s cubic-bezier(0.34, 1.2, 0.64, 1);
           }
@@ -826,9 +827,9 @@ const goLimitSetting = () => {
         .gauge-fill {
           transition: none;
           width: 0;
-          // 比进度态(40rpx)略细一点点，仍明显粗于 16rpx 总轨道
-          height: 36rpx;
-          margin-top: -18rpx;
+          // 与进度态一致(24rpx)，明显粗于 16rpx 总轨道
+          height: 24rpx;
+          margin-top: -12rpx;
           // 连续顺滑流动（ease-in-out 首尾柔和、中段匀速）
           animation: bar-loop-kf 10s ease-in-out infinite;
           will-change: width, transform;

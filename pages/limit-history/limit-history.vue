@@ -169,6 +169,7 @@
 
     <amount-keyboard />
   </view>
+<Toast />
 </template>
 
 <script setup>

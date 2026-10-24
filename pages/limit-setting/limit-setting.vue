@@ -581,6 +581,7 @@
       </view>
     </BaseModal>
   </view>
+<Toast />
 </template>
 
 <script setup>
