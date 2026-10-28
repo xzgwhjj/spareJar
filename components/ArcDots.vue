@@ -1,60 +1,71 @@
 <template>
   <view
     class="arc"
-    :style="{ width: W + 'px', height: H + 'px', '--arc-color': color }"
+    :class="{ 'arc--flat': flat }"
+    :style="
+      flat
+        ? { '--arc-color': color }
+        : { width: W + 'px', height: H + 'px', '--arc-color': color }
+    "
     @touchstart="onTouchStart"
     @touchend="onTouchEnd"
     @click="closePop"
   >
-    <view
-      v-for="(d, i) in visibleDots"
-      :key="i"
-      class="arc-hit"
-      :class="{ on: active === d.slot }"
-      :style="{
-        left: d.x + 'px',
-        top: d.y + 'px',
-        width: hit + 'px',
-        height: hit + 'px',
-        zIndex: active === d.slot ? 30 : 1,
-      }"
-      hover-class="arc-hit--press"
-      hover-stay-time="60"
-      @click.stop="onTap(d.slot)"
-    >
+    <template v-if="!flat">
       <view
-        class="arc-dot"
+        v-for="(d, i) in visibleDots"
+        :key="i"
+        class="arc-hit"
         :class="{ on: active === d.slot }"
-        :style="{ width: dotSize + 'px', height: dotSize + 'px' }"
+        :style="{
+          left: d.x + 'px',
+          top: d.y + 'px',
+          width: hit + 'px',
+          height: hit + 'px',
+          zIndex: active === d.slot ? 30 : 1,
+        }"
+        hover-class="arc-hit--press"
+        hover-stay-time="60"
+        @click.stop="onTap(d.slot)"
       >
-        <image
-          v-if="iconOf(d)"
-          class="arc-ico"
-          :style="{ width: iconSize + 'px', height: iconSize + 'px' }"
-          :src="iconOf(d)"
-          mode="aspectFill"
-        />
-        <text
-          v-else-if="emojiOf(d)"
-          class="arc-emoji"
-          :style="{ fontSize: iconSize + 'px' }"
-          >{{ emojiOf(d) }}</text
+        <view
+          class="arc-dot"
+          :class="{ on: active === d.slot }"
+          :style="{ width: dotSize + 'px', height: dotSize + 'px' }"
         >
+          <image
+            v-if="iconOf(d)"
+            class="arc-ico"
+            :style="{ width: iconSize + 'px', height: iconSize + 'px' }"
+            :src="iconOf(d)"
+            mode="aspectFill"
+          />
+          <text
+            v-else-if="emojiOf(d)"
+            class="arc-emoji"
+            :style="{ fontSize: iconSize + 'px' }"
+            >{{ emojiOf(d) }}</text
+          >
+        </view>
       </view>
-    </view>
 
-    <!-- 激活点的悬浮面板：位于弧内空心、贴近该圆（内容由父组件 #pop 提供） -->
+      <!-- 激活点的悬浮面板：位于弧内空心、贴近该圆（内容由父组件 #pop 提供） -->
+      <view
+        v-if="active >= 0 && dots[active] && dots[active].item && !noPopOf(dots[active])"
+        class="arc-pop"
+        :style="popStyle"
+      >
+        <view class="arc-pop-card">
+          <slot name="pop" />
+        </view>
+      </view>
+    </template>
+
     <view
-      v-if="active >= 0 && dots[active] && dots[active].item && !noPopOf(dots[active])"
-      class="arc-pop"
-      :style="popStyle"
+      class="arc-center"
+      :class="{ 'arc-center--flat': flat }"
+      :style="flat ? {} : { left: cx + 'px', top: hubTop + 'px' }"
     >
-      <view class="arc-pop-card">
-        <slot name="pop" />
-      </view>
-    </view>
-
-    <view class="arc-center" :style="{ left: cx + 'px', top: hubTop + 'px' }">
       <slot name="center" />
     </view>
   </view>
@@ -77,6 +88,7 @@ const props = defineProps({
   iconSize: { type: Number, default: 24 }, // 图标/表情尺寸(px)
   padBottom: { type: Number, default: 0 }, // 底部额外空间(供居中内容)
   deselectable: { type: Boolean, default: true }, // 再次点击激活项是否收回
+  flat: { type: Boolean, default: false }, // 无数据：不画弧，中心内容改为平铺流式布局
   color: { type: String, default: "#25cc5d" }, // 主色
   modelValue: { type: Number, default: -1 }, // 激活索引，-1 为无
 });
@@ -308,6 +320,18 @@ function closePop() {
   flex-direction: column;
   align-items: center;
   pointer-events: none;
+}
+/* 无数据(flat)：不画弧，中心内容改为正常流式、占满容器宽度 */
+.arc--flat {
+  width: 100%;
+  height: auto;
+  margin: 0;
+}
+.arc-center--flat {
+  position: static;
+  transform: none;
+  width: 100%;
+  pointer-events: auto;
 }
 /* 桌面端 hover */
 @media (hover: hover) {

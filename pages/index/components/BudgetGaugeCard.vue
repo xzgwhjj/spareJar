@@ -42,7 +42,7 @@
     <!-- 罐体 + 悬浮 HUD -->
     <view class="jar-hud-area">
       <!-- 存钱罐 SVG -->
-      <view class="jar-wrapper" :style="jarStyle" v-if="false">
+      <view class="jar-wrapper" :style="jarStyle">
         <SavingsJar
           :pct="pct"
           :is-over="isOver"

@@ -82,7 +82,11 @@
         <view class="pill-row">
           <!-- 日期药丸（点击弹日历选择） -->
           <view class="pill pill-date" @click="datePickerShow = true">
-            <text class="pill-icon">📅</text>
+            <image
+              class="pill-icon"
+              :src="cdn('/app_static/images/icon_calendar.png')"
+              mode="aspectFit"
+            />
             <text class="pill-text">{{ draft.dateKey }}</text>
           </view>
 
@@ -136,7 +140,7 @@
 
     <!-- 常驻餐次快捷入口：一步点标签直接进餐次编辑弹窗 -->
     <view v-if="mealEnabled" class="meal-quick-bar">
-      <text class="meal-quick-title">🍽️ 餐次</text>
+      <text class="meal-quick-title">餐次</text>
       <scroll-view scroll-x enhanced :show-scrollbar="false" class="meal-quick-scroll">
         <view class="meal-quick-row">
           <view
@@ -825,8 +829,8 @@
     </view>
     <!-- 全局数字键盘（单例）：由 main.js 全局注册 -->
     <amount-keyboard />
+    <Toast />
   </view>
-<Toast />
 </template>
 
 <script setup>
@@ -865,7 +869,7 @@ import {
   createCloudImageResolver,
 } from "@/utils/cdn.js";
 import { todayDateKey } from "@/utils/date.js";
-import PageHeader from '@/components/PageHeader.vue';
+import PageHeader from "@/components/PageHeader.vue";
 
 const userStore = useUserStore();
 // cloud:// 需解析成临时 URL 才能被 <image> 渲染；onShow 重新解析以撑过切后台过期
@@ -3353,10 +3357,10 @@ onUnload(() => {
     padding: 14rpx 16rpx;
     background: linear-gradient(
       135deg,
-      rgba(255, 143, 174, 0.12),
-      rgba(255, 93, 143, 0.08)
+      rgba(37, 204, 93, 0.10),
+      rgba(37, 204, 93, 0.06)
     );
-    border: 2rpx solid rgba(255, 93, 143, 0.18);
+    border: 2rpx solid rgba(37, 204, 93, 0.18);
     border-radius: 20rpx;
   }
 
@@ -3364,7 +3368,7 @@ onUnload(() => {
     flex-shrink: 0;
     font-size: 26rpx;
     font-weight: 700;
-    color: #ff5d8f;
+    color: #25cc5d;
   }
 
   .meal-quick-scroll {
@@ -3384,17 +3388,17 @@ onUnload(() => {
     padding: 10rpx 22rpx;
     border-radius: 999rpx;
     background: #fff;
-    border: 2rpx solid rgba(255, 93, 143, 0.25);
+    border: 2rpx solid rgba(37, 204, 93, 0.25);
     font-size: 24rpx;
-    color: #ff5d8f;
+    color: #25cc5d;
     font-weight: 600;
     transition: all 0.18s ease;
 
     &.active {
-      background: linear-gradient(135deg, #ff8fae, #ff5d8f);
+      background: linear-gradient(135deg, #c6fbce, #25cc5d);
       border-color: transparent;
       color: #fff;
-      box-shadow: 0 6rpx 16rpx rgba(255, 93, 143, 0.32);
+      box-shadow: 0 6rpx 16rpx rgba(37, 204, 93, 0.32);
     }
   }
 

@@ -150,8 +150,8 @@
     </view>
     <!-- 数字键盘（全局单例，由 number-field 的 @tap 触发弹出） -->
     <amount-keyboard />
+    <Toast />
   </view>
-<Toast />
 </template>
 
 <script setup>

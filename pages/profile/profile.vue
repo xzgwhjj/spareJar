@@ -414,21 +414,9 @@
             >注销后账号将被永久删除，以下数据无法恢复：全部记账记录、账本、心愿、资产账户、健康与餐次数据、贴纸与成就等。此操作不可撤销。</text
           >
         </view>
-        <view class="agree-row" @click="agreeDelete = !agreeDelete">
-          <image
-            class="agree-icon"
-            :src="
-              agreeDelete
-                ? '/static/images/icon_coin.png'
-                : '/static/images/icon_coin_none.png'
-            "
-            mode="aspectFit"
-          />
-          <text class="agree-text">我已了解，注销后将永久删除我的全部数据</text>
-        </view>
         <view
           class="save-btn delete-btn"
-          :class="{ disabled: !agreeDelete || deleting }"
+          :class="{ disabled: deleting }"
           @click="confirmDeleteAccount"
         >
           <text>{{ deleting ? "注销中…" : "下一步" }}</text>
@@ -898,21 +886,19 @@ function handleLogout() {
   });
 }
 
-// ===== 注销账号：勾选 + 二次弹窗 → 申请 7 天冷静期（可撤销），不立即删数据 =====
-const agreeDelete = ref(false);
+// ===== 注销账号：二次弹窗 → 申请 7 天冷静期（可撤销），不立即删数据 =====
 const deleting = ref(false);
 // 注销二次确认弹框（统一 BaseModal）显隐
 const showDeleteConfirm = ref(false);
 
 function openDeleteSheet() {
-  agreeDelete.value = false;
   deleting.value = false;
   activeSheet.value = "deleteAccount";
 }
 
-// 勾选同意后点击「下一步」：打开统一二次确认弹框
+// 点击「下一步」：打开统一二次确认弹框
 function confirmDeleteAccount() {
-  if (!agreeDelete.value || deleting.value) return;
+  if (deleting.value) return;
   showDeleteConfirm.value = true;
 }
 

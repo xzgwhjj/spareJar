@@ -110,7 +110,11 @@
           class="first-record-guide card-in-1"
           @click="goFirstRecord"
         >
-          <view class="frg-icon">💡</view>
+          <image
+            class="frg-icon"
+            :src="cdn('/app_static/images/icon_tip.png')"
+            mode="aspectFit"
+          />
           <view class="frg-info">
             <text class="frg-title">记下第一笔，看看结余怎么攒起来</text>
             <text class="frg-sub">每天没花完的钱会自动滚存，让存钱看得见</text>
@@ -129,8 +133,8 @@
 
     <!-- 全局数字键盘（单例）：由 main.js 全局注册 -->
     <amount-keyboard />
+    <Toast />
   </view>
-<Toast />
 </template>
 
 <script setup>
@@ -398,7 +402,9 @@ const onTotalBalancePlaceholder = () => {
       border: 2rpx solid var(--g3);
 
       .frg-icon {
-        font-size: 44rpx;
+        width: 56rpx;
+        height: 56rpx;
+        flex-shrink: 0;
       }
       .frg-info {
         flex: 1;

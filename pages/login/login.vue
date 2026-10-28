@@ -31,22 +31,19 @@
         <text class="login-btn-text">{{ loading ? "登录中…" : "一键登录" }}</text>
       </view>
 
-      <!-- 隐私协议勾选 -->
-      <view class="privacy-check-row" @click="togglePrivacyCheck">
+      <!-- 隐私协议提示：不再勾选，登录时由弹框确认同意 -->
+      <view class="privacy-check-row">
         <image
           class="privacy-check-icon"
-          :src="
-            agreedPrivacy
-              ? '/static/images/icon_coin.png'
-              : '/static/images/icon_coin_none.png'
-          "
+          :src="cdn('/app_static/images/icon_warning.png')"
           mode="aspectFit"
         />
         <text class="privacy-check-text">
-          我已阅读并同意
-          <text class="privacy-link" @click.stop="openPrivacyDetail">{{
-            privacyState.contractName
-          }}</text>
+          一键登录即表示已阅读并同意<text
+            class="privacy-link"
+            @click.stop="openPrivacyDetail"
+            >{{ privacyState.contractName }}</text
+          >
         </text>
       </view>
     </view>
@@ -111,10 +108,6 @@ function resolveNavTop() {
 }
 
 const navTop = ref(resolveNavTop());
-
-function togglePrivacyCheck() {
-  agreedPrivacy.value = !agreedPrivacy.value;
-}
 
 function openPrivacyDetail() {
   // #ifdef MP-WEIXIN

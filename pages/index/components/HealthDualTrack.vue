@@ -11,12 +11,17 @@
 
     <block v-else>
       <view class="health-track-container">
-        <view class="health-card glass-mid card-in-1" @click="onCardClick">
+        <view
+          class="health-card glass-mid card-in-1"
+          :class="{ 'no-bills': !hasBills }"
+          @click="onCardClick"
+        >
           <view class="ht-arc" @click.stop="noop">
             <ArcDots
               v-model="arcActive"
               :items="arcItems"
               :capacity="8"
+              :flat="!hasBills"
               :radius="arcRadius"
               :dot-size="42"
               :cap-len="50"
@@ -28,7 +33,7 @@
               color="#25cc5d"
             >
               <template #center>
-                <view class="arc-hub">
+                <view class="arc-hub" :class="{ 'arc-hub--flat': !hasBills }">
                   <view class="arc-hub-food">
                     <text class="arc-hub-label">今日餐饮</text>
                     <text class="arc-hub-amount">¥{{ formatFen(foodSpentFen) }}</text>
@@ -125,25 +130,40 @@
       <!-- 周视图 -->
       <view v-if="weekly" class="week-card glass-thin">
         <view class="week-header">
-          <text class="week-title">近 7 日</text>
-          <text class="week-sum"
-            >均摄入 {{ weekly.avg_intake }} · 均缺口 {{ weekly.avg_gap >= 0 ? "+" : ""
-            }}{{ weekly.avg_gap }} · 累计 {{ weekly.cumulative_gap >= 0 ? "+" : ""
-            }}{{ weekly.cumulative_gap }}</text
-          >
+          <view class="week-title-group">
+            <text class="week-title">近 7 日</text>
+            <text v-if="weekRangeText" class="week-range"
+              >({{ weekRangeText }})</text
+            >
+          </view>
+          <!-- 口径切换：热量缺口 / 每日摄入量 -->
+          <view class="week-toggle">
+            <view
+              class="week-toggle-btn"
+              :class="{ on: weekMode === 'gap' }"
+              @tap.stop="weekMode = 'gap'"
+              >缺口</view
+            >
+            <view
+              class="week-toggle-btn"
+              :class="{ on: weekMode === 'intake' }"
+              @tap.stop="weekMode = 'intake'"
+              >摄入</view
+            >
+          </view>
         </view>
+        <text class="week-sum"
+          >均摄入 {{ weekly.avg_intake }} · 均缺口 {{ weekly.avg_gap >= 0 ? "+" : ""
+          }}{{ weekly.avg_gap }} · 累计 {{ weekly.cumulative_gap >= 0 ? "+" : ""
+          }}{{ weekly.cumulative_gap }}</text
+        >
         <view class="week-bars">
           <view v-for="d in weekly.days" :key="d.date_key" class="week-col">
             <view class="week-bar-wrap">
               <view
                 class="week-bar"
-                :style="{
-                  height: weekHeight(d) + 'rpx',
-                  background:
-                    d.calorie_gap >= 0
-                      ? 'linear-gradient(180deg,#7ed390,#25cc5d)'
-                      : 'linear-gradient(180deg,#ff9a9a,#ff6b6b)',
-                }"
+                :class="{ 'week-bar--empty': !weekHasData(d) }"
+                :style="{ height: weekHeight(d) + 'rpx', background: weekBarBg(d) }"
               />
             </view>
             <text class="week-day">{{ weekDayLabel(d.date_key) }}</text>
@@ -222,6 +242,8 @@ const {
   state,
   loadMealsByDate,
   loadDailyHealth,
+  loadHealthProfile,
+  loadWeeklyHealth,
   updateSettings,
   loadSettings,
   checkLoggedIn,
@@ -244,59 +266,6 @@ const arcRadius = Math.max(
   )
 );
 
-// ⚠️⚠️ 临时测试数据：看完弧的展示效果后，把 USE_MOCK_MEALS 改回 false（并可删除本段）⚠️⚠️
-const USE_MOCK_MEALS = true;
-const MOCK_MEALS = [
-  {
-    _id: "m1",
-    meal_type: "breakfast",
-    transaction: { amount: 880 },
-    confirmed_calories: 430,
-    food_items: [{ sticker_image_url: cdn("/app_static/images/icon_food1.png") }],
-  },
-  {
-    _id: "m2",
-    meal_type: "morning_snack",
-    transaction: { amount: 1200 },
-    confirmed_calories: 210,
-    food_items: [{ sticker_image_url: "" }],
-  },
-  {
-    _id: "m3",
-    meal_type: "lunch",
-    transaction: { amount: 3560 },
-    confirmed_calories: 980,
-    food_items: [{ sticker_image_url: cdn("/app_static/images/icon_food2.png") }],
-  },
-  {
-    _id: "m4",
-    meal_type: "afternoon_tea",
-    transaction: { amount: 1800 },
-    confirmed_calories: 320,
-    food_items: [{ sticker_image_url: "" }],
-  },
-  {
-    _id: "m5",
-    meal_type: "dinner",
-    transaction: { amount: 4280 },
-    confirmed_calories: 860,
-    food_items: [{ sticker_image_url: cdn("/app_static/images/icon_food3.png") }],
-  },
-  {
-    _id: "m6",
-    meal_type: "evening_snack",
-    transaction: { amount: 900 },
-    confirmed_calories: 160,
-    food_items: [{ sticker_image_url: "" }],
-  },
-  {
-    _id: "m7",
-    meal_type: "night_snack",
-    transaction: { amount: 2200 },
-    confirmed_calories: 480,
-    food_items: [{ sticker_image_url: "" }],
-  },
-];
 function resolveMealImages() {
   const ids = [];
   (meals.value || []).forEach((m) =>
@@ -306,7 +275,14 @@ function resolveMealImages() {
   );
   cloud.resolve(ids);
 }
-uniOnShow(resolveMealImages);
+uniOnShow(() => {
+  resolveMealImages();
+  // 回到首页刷新当日快照与健康档案：设置页改过目标/运动后，首页要拿到最新值
+  loadDailyHealth(todayDateKey());
+  loadHealthProfile();
+  // 近 7 日统计同样刷新（记完餐/改设置后回到首页要更新）
+  loadWeeklyHealth();
+});
 
 const showPanel = ref(false);
 const meals = ref([]);
@@ -325,12 +301,6 @@ const foodCatId = computed(() => {
   return c ? c._id : null;
 });
 const foodSpentFen = computed(() => {
-  if (USE_MOCK_MEALS) {
-    return MOCK_MEALS.reduce(
-      (s, m) => s + ((m.transaction && m.transaction.amount) || 0),
-      0
-    );
-  }
   const cid = foodCatId.value;
   if (!cid) return 0;
   const dk = todayDateKey();
@@ -348,11 +318,20 @@ const foodSpentFen = computed(() => {
 
 const daily = computed(() => state.dailyHealth || null);
 const kcalIn = computed(() => (daily.value ? daily.value.intake_total || 0 : 0));
-const kcalTarget = computed(() =>
-  daily.value && daily.value.intake_target
-    ? daily.value.intake_target
-    : (state.healthProfile && state.healthProfile.daily_intake_target) || 0
-);
+// 基础摄入目标（不含当日运动）：
+// daily_health_snapshots.intake_target 只是快照生成时对档案值的拷贝，
+// 改设置不会自动刷新它（getDailyHealthSnapshot 仅在快照缺失时才重算），
+// 若优先用它会读到旧值，所以以「健康档案」为准。
+const baseTarget = computed(() => {
+  const profileTarget =
+    (state.healthProfile && state.healthProfile.daily_intake_target) || 0;
+  if (profileTarget > 0) return profileTarget;
+  return (daily.value && daily.value.intake_target) || 0;
+});
+// 今日运动消耗：运动了要能多吃，叠加进"目标 / 还可摄入"。
+// 档案里的目标保持基础值不动——运动是按天的，只存在快照 exercise_calories 里。
+const exerciseKcal = computed(() => (daily.value && daily.value.exercise_calories) || 0);
+const kcalTarget = computed(() => baseTarget.value + exerciseKcal.value);
 const kcalRemain = computed(() =>
   kcalTarget.value > 0 ? kcalTarget.value - kcalIn.value : 0
 );
@@ -373,6 +352,18 @@ const totalBurn = computed(() =>
 );
 
 const weekly = computed(() => state.weeklyHealth || null);
+// 近 7 日的日期范围（days 由旧到新），如 2026年10月20日~2026年10月26日
+const weekRangeText = computed(() => {
+  const days = weekly.value && weekly.value.days;
+  if (!days || !days.length) return "";
+  const fmt = (dk) => {
+    const p = String(dk || "").split("-");
+    return p.length === 3
+      ? `${p[0]}年${Number(p[1])}月${Number(p[2])}日`
+      : String(dk || "");
+  };
+  return `${fmt(days[0].date_key)}~${fmt(days[days.length - 1].date_key)}`;
+});
 
 function mealTypeLabel(t) {
   return (
@@ -384,13 +375,32 @@ function weekDayLabel(dk) {
   const d = new Date(dk + "T00:00:00");
   return ["日", "一", "二", "三", "四", "五", "六"][d.getDay()];
 }
+// 近 7 日图表：热量缺口 / 每日摄入量 两种口径，可切换
+const weekMode = ref("gap"); // gap=热量缺口, intake=每日摄入量
+const WEEK_G_GRADIENT =
+  "linear-gradient(180deg,#cdf7d6 0%,#7ed390 45%,#25cc5d 100%)";
+const WEEK_R_GRADIENT =
+  "linear-gradient(180deg,#ffdcdc 0%,#ff9a9a 45%,#ff6b6b 100%)";
+// 当前口径下该天的数值
+function weekValue(d) {
+  return weekMode.value === "intake" ? d.intake_total || 0 : d.calorie_gap || 0;
+}
+// 是否有真实数据：摄入口径下没有摄入记录的日子不画柱（置灰占位）；
+// 缺口口径始终有效（0 时自然没有高度）
+function weekHasData(d) {
+  return weekMode.value === "intake" ? (d.intake_total || 0) > 0 : true;
+}
 function weekHeight(d) {
-  const max = Math.max(
-    40,
-    ...(weekly.value ? weekly.value.days.map((x) => Math.abs(x.calorie_gap || 0)) : [40])
-  );
-  const v = Math.abs(d.calorie_gap || 0);
+  if (!weekHasData(d)) return 6; // 无数据：灰色小占位
+  const days = (weekly.value && weekly.value.days) || [];
+  const max = Math.max(40, ...days.map((x) => Math.abs(weekValue(x))));
+  const v = Math.abs(weekValue(d));
   return Math.max(8, Math.round((v / max) * 120));
+}
+function weekBarBg(d) {
+  if (!weekHasData(d)) return "rgba(120, 140, 160, 0.18)"; // 无数据：灰
+  if (weekMode.value === "intake") return WEEK_G_GRADIENT;
+  return (d.calorie_gap || 0) >= 0 ? WEEK_G_GRADIENT : WEEK_R_GRADIENT;
 }
 function collage(m) {
   return (m.food_items || []).slice(0, 4).map((f) => ({
@@ -402,11 +412,6 @@ function collage(m) {
 async function refreshMeals() {
   if (!mealEnabled.value) {
     meals.value = [];
-    return;
-  }
-  if (USE_MOCK_MEALS) {
-    meals.value = MOCK_MEALS;
-    arcActive.value = -1; // 无默认激活（已移除"设置"圆）
     return;
   }
   try {
@@ -472,6 +477,9 @@ const arcItems = computed(() => {
     };
   });
 });
+// 无今日账单：弧收起为平铺（进度条拉满容器，避免上方空一大块）
+const hasBills = computed(() => arcItems.value.length > 0);
+
 // ===== 点击圆点后弹出的悬浮面板内容（只显示金额数字）=====
 const popItem = computed(() => arcItems.value[arcActive.value] || null);
 const popLabel = computed(() => (popItem.value && popItem.value.label) || "");
@@ -599,14 +607,35 @@ watch(
   width: 100%;
   margin-top: 45rpx;
 }
+/* 无今日账单（平铺状态）：内容占满容器宽度、上方留白、进度条贴近"已摄入/目标"行 */
+.arc-hub.arc-hub--flat {
+  width: 100%;
+}
+.arc-hub--flat .arc-hub-food {
+  margin-top: 28rpx;
+}
+/* 无今日账单（平铺）：进度条贴"已摄入/目标"上方；
+   宽度取满卡片内容宽（不压卡片内边距，左右与文字对齐留 36rpx） */
+.arc-hub.arc-hub--flat .track-bar {
+  width: calc(686rpx - 72rpx);
+  margin-top: 48rpx;
+}
 .track-header.track-header-bottom {
   justify-content: space-between;
   width: 100%;
   margin-top: -44rpx;
 }
+/* 无今日账单（平铺）：没有弧底要贴合，负边距清零，避免压到进度条 */
+.health-card.no-bills .track-header.track-header-bottom {
+  margin-top: 0;
+}
 .track-footer.track-footer-bottom {
   justify-content: flex-start;
   margin-top: -20rpx;
+}
+/* 无今日账单（平铺）：同样取消负边距 */
+.health-card.no-bills .track-footer.track-footer-bottom {
+  margin-top: 0;
 }
 .track-header {
   display: flex;
@@ -794,16 +823,57 @@ watch(
   display: flex;
   align-items: baseline;
   justify-content: space-between;
-  margin-bottom: 16rpx;
+  margin-bottom: 8rpx;
+}
+.week-title-group {
+  display: flex;
+  flex-direction: column;
+  gap: 2rpx;
+  flex-shrink: 0;
 }
 .week-title {
   font-size: 24rpx;
   font-weight: 700;
   color: var(--ink);
 }
+.week-range {
+  font-size: 18rpx;
+  font-weight: 500;
+  color: var(--ink4);
+}
+/* 口径切换（缺口 / 摄入） */
+.week-toggle {
+  display: flex;
+  align-items: center;
+  gap: 4rpx;
+  padding: 4rpx;
+  border-radius: 999rpx;
+  background: rgba(120, 140, 160, 0.12);
+  flex-shrink: 0;
+}
+.week-toggle-btn {
+  padding: 6rpx 20rpx;
+  border-radius: 999rpx;
+  font-size: 20rpx;
+  font-weight: 700;
+  color: var(--ink4);
+  line-height: 1.2;
+  transition: all 0.2s ease;
+}
+.week-toggle-btn.on {
+  background: #fff;
+  color: var(--g5);
+  box-shadow: 0 2rpx 8rpx rgba(0, 0, 0, 0.08);
+}
 .week-sum {
+  display: block;
+  margin: 0 0 14rpx;
   font-size: 18rpx;
   color: var(--ink4);
+}
+/* 无真实数据的日子：灰色小占位（不画有效柱） */
+.week-bar--empty {
+  border-radius: 999rpx;
 }
 .week-bars {
   display: flex;
