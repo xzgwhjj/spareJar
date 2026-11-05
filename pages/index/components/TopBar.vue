@@ -3,10 +3,7 @@
     <view class="topbar-left">
       <view class="topbar-greeting">
         <!-- 待：替换成小狗版天气图，根据天气情况显示不同图标 -->
-        <image
-          :src="greetingIconUrl"
-          class="greeting-icon"
-        ></image>
+        <image :src="greetingIconUrl" class="greeting-icon"></image>
         <text class="greeting-text">第{{ currentStreak }}天</text>
       </view>
       <view class="topbar-date">
@@ -35,7 +32,7 @@ import { useUserStore } from "@/stores/user.js";
 import { cdn } from "@/utils/cdn.js";
 import { onMounted, ref, computed } from "vue";
 import { todayDateKey, parseDateKey } from "@/utils/date.js";
-import { fetchWeatherIcon, randomWeatherIcon, weatherIconUrl } from "@/utils/weather.js";
+import { fetchWeatherIcon, weatherIconUrl } from "@/utils/weather.js";
 
 defineEmits(["refresh"]);
 
@@ -69,29 +66,31 @@ const topbarStyle = ref({ paddingTop: resolveTopPadding() });
 const weatherIcon = ref("icon_sunny");
 const greetingIconUrl = computed(() => weatherIconUrl(weatherIcon.value));
 
-// 未登录/已登录通用：申请位置 → 查天气 → 设图标；拒绝授权或接口失败 → 随机图标
+// 未登录/已登录通用：每次进入都申请位置 → 查天气 → 刷新图标
 const WEATHER_CACHE_KEY = "sj_weather_cache";
+// 每次进入都重新获取并刷新天气；缓存仅用于进入瞬间的即时显示，避免空白闪烁
 function loadWeather() {
   const cached = uni.getStorageSync(WEATHER_CACHE_KEY);
-  const now = Date.now();
-  if (cached && now - cached.ts < 3600 * 1000) {
-    weatherIcon.value = cached.icon;
-    return;
+  if (cached && cached.icon) {
+    weatherIcon.value = cached.icon; // 先显示上次结果，拿到新数据再覆盖
   }
+  console.log("[weather] 开始获取定位（每次进入刷新）…");
   uni.getLocation({
     type: "gcj02",
     success: async (res) => {
+      console.log("[weather] getLocation 成功:", JSON.stringify(res));
       try {
         const icon = await fetchWeatherIcon(res.latitude, res.longitude);
         weatherIcon.value = icon;
         uni.setStorageSync(WEATHER_CACHE_KEY, { icon, ts: Date.now() });
+        console.log("[weather] 已更新天气图标:", icon);
       } catch (_e) {
-        weatherIcon.value = randomWeatherIcon();
+        console.log("[weather] 天气接口失败，保留当前图标", _e);
       }
     },
-    fail: () => {
-      // 用户拒绝授权位置，随机显示天气图标
-      weatherIcon.value = randomWeatherIcon();
+    fail: (err) => {
+      console.log("[weather] getLocation 失败（可能拒绝授权）：", JSON.stringify(err));
+      // 定位失败：保留进入时显示的图标（缓存或默认），不再随机
     },
   });
 }
@@ -152,7 +151,7 @@ function onAvatarClick() {
   width: 6rpx;
   height: 32rpx;
   border-radius: 6rpx;
-  background: linear-gradient(180deg, var(--g4), var(--g5));
+  background: linear-gradient(180deg, var(--g2-1), var(--g3), var(--g4));
   flex-shrink: 0;
 }
 

@@ -26,6 +26,174 @@
         >
         <view class="type-indicator" />
       </view>
+      <!-- 类型切换栏下方的装饰图 + 可交互热点（1:1 正方形，aspectFit 精确贴合） -->
+      <view class="gm-wrap">
+        <image
+          class="type-bottom-icon"
+          :src="cdn('/app_static/images/icon_goods_machine.png')"
+          mode="aspectFit"
+          @click="closeHotspot()"
+        />
+
+        <!-- 热点标记：呼吸动效提示可点 -->
+        <view
+          v-for="h in HOTSPOTS"
+          :key="h.key"
+          class="gm-dot"
+          :class="{ on: activeHotspot === h.key, filled: hotspotFilled(h.key) }"
+          :style="{ left: h.x + '%', top: h.y + '%' }"
+          @click.stop="toggleHotspot(h.key)"
+        >
+          <view class="gm-dot-core" />
+        </view>
+
+        <!-- 光点名称：常驻标注在光点正上方 -->
+        <view
+          v-for="h in HOTSPOTS"
+          :key="'c-' + h.key"
+          class="gm-callout"
+          :style="{ left: h.x + '%', top: h.y + '%' }"
+        >
+          <text class="gm-callout-label glass-thin">{{ h.label }}</text>
+        </view>
+
+        <!-- 气泡② 付款账户：紧凑单选（不关联 / 日常 / 负债） -->
+        <view
+          v-if="activeHotspot === 'account'"
+          class="gm-pop gm-pop--below glass-thin"
+          :style="hotspotStyle('account')"
+          @click.stop
+        >
+          <view class="gm-pop-head">
+            <text class="gm-pop-title">付款账户</text>
+            <text class="gm-pop-close" @click="closeHotspot">×</text>
+          </view>
+          <scroll-view scroll-y enhanced :show-scrollbar="false" class="gm-acc-scroll">
+            <view
+              class="gm-acc-item"
+              :class="{ on: !draft.accountId }"
+              @click="pickAccount('')"
+            >
+              <text class="gm-acc-name">不关联</text>
+              <text v-if="!draft.accountId" class="gm-acc-check">✓</text>
+            </view>
+            <view
+              v-for="acc in dailyAccounts"
+              :key="acc._id"
+              class="gm-acc-item"
+              :class="{ on: draft.accountId === acc._id }"
+              @click="pickAccount(acc._id)"
+            >
+              <image class="gm-acc-icon" :src="acc.icon" mode="aspectFit" />
+              <text class="gm-acc-name">{{ acc.name }}</text>
+              <text v-if="draft.accountId === acc._id" class="gm-acc-check">✓</text>
+            </view>
+            <view
+              v-for="acc in liabilityAccounts"
+              :key="'l-' + acc._id"
+              class="gm-acc-item liability"
+              :class="{ on: draft.accountId === acc._id }"
+              @click="pickAccount(acc._id)"
+            >
+              <image class="gm-acc-icon" :src="acc.icon" mode="aspectFit" />
+              <text class="gm-acc-name">{{ acc.name }}</text>
+              <text class="gm-acc-sub">欠 {{ fenToYuanString(acc.balance) }}</text>
+              <text v-if="draft.accountId === acc._id" class="gm-acc-check">✓</text>
+            </view>
+          </scroll-view>
+        </view>
+
+        <!-- 气泡③ 凭证图片（对应机器吐出的小票） -->
+        <view
+          v-if="activeHotspot === 'receipt'"
+          class="gm-pop gm-pop--above glass-thin"
+          :style="hotspotStyle('receipt')"
+          @click.stop
+        >
+          <view class="gm-pop-head">
+            <text class="gm-pop-title">凭证图片</text>
+            <text class="gm-pop-close" @click="closeHotspot">×</text>
+          </view>
+          <view class="gm-img-row">
+            <view v-for="(img, idx) in draft.imageUrls" :key="idx" class="gm-img-thumb">
+              <image :src="cloud.display(img)" mode="aspectFill" class="gm-img" />
+              <view class="gm-img-remove" @click.stop="removeImage(idx)">×</view>
+            </view>
+            <view
+              v-if="draft.imageUrls.length < 9"
+              class="gm-img-add"
+              @click="chooseImages"
+            >
+              <text class="gm-img-add-plus">＋</text>
+              <text class="gm-img-add-text">{{ uploading ? "上传中" : "添加" }}</text>
+            </view>
+          </view>
+        </view>
+
+        <!-- 气泡④ 账本分类（对应橱窗商品） -->
+        <view
+          v-if="activeHotspot === 'category'"
+          class="gm-pop gm-pop--below glass-thin"
+          :style="hotspotStyle('category')"
+          @click.stop
+        >
+          <view class="gm-pop-head">
+            <text class="gm-pop-title">分类</text>
+            <text class="gm-pop-close" @click="closeHotspot">×</text>
+          </view>
+          <view v-if="selectedCategory" class="gm-cat-current">
+            <image class="gm-cat-icon" :src="selectedCategory.icon" mode="aspectFit" />
+            <text class="gm-cat-name">{{ selectedCategory.name }}</text>
+          </view>
+          <view v-else class="gm-cat-empty">未选择分类</view>
+          <view
+            class="gm-pop-btn"
+            @click="openQuickEntry('category')"
+            >选择分类</view
+          >
+        </view>
+
+        <!-- 气泡⑤ 日期（对应时间牌 / 键盘区） -->
+        <view
+          v-if="activeHotspot === 'date'"
+          class="gm-pop gm-pop--below glass-thin"
+          :style="hotspotStyle('date')"
+          @click.stop
+        >
+          <view class="gm-pop-head">
+            <text class="gm-pop-title">日期</text>
+            <text class="gm-pop-close" @click="closeHotspot">×</text>
+          </view>
+          <text class="gm-date-val">{{ draft.dateKey }}</text>
+          <view
+            class="gm-pop-btn"
+            @click="datePickerShow = true"
+            >选择日期</view
+          >
+        </view>
+
+        <!-- 气泡⑥ 备注（对应机器上的手写便签） -->
+        <view
+          v-if="activeHotspot === 'note'"
+          class="gm-pop gm-pop--below glass-thin"
+          :style="hotspotStyle('note')"
+          @click.stop
+        >
+          <view class="gm-pop-head">
+            <text class="gm-pop-title">备注</text>
+            <text class="gm-pop-close" @click="closeHotspot">×</text>
+          </view>
+          <input
+            class="gm-note-input"
+            v-model="draft.note"
+            placeholder="添加备注…"
+            placeholder-class="gm-note-ph"
+            maxlength="200"
+          />
+          <view class="gm-pop-btn" @click="closeHotspot">完成</view>
+        </view>
+      </view>
+      <text class="gm-hint">点击机器上的光点，可查看或填写对应信息</text>
 
       <!-- 待：弄个小狗在写的动画，只要不输入就停下，输入就写。 -->
       <!-- 金额卡片 -->
@@ -307,10 +475,10 @@
       </view>
     </view>
 
-    <!-- 快捷入口弹框：选择账本分类 -->
+    <!-- 快捷入口弹框：选择分类 -->
     <view v-if="quickPopup === 'category'" class="sheet-mask" @click="closeQuickPopup">
       <view class="sheet" @click.stop>
-        <view class="sheet-title">选择账本分类</view>
+        <view class="sheet-title">选择分类</view>
         <swiper
           class="cat-swiper"
           :current="activePage"
@@ -910,6 +1078,47 @@ const draft = reactive({
   foodItems: [], // [{ name, qty, calories, calorieAuto, source, sticker_id, sticker_image_url, comboItems }]
 });
 
+/* ===== 图片热点：在贩卖机插画的特定位置标记可交互光点 ===== */
+
+// 热点坐标：相对图片容器的百分比。
+// 原图 600×600 正方形、容器也是正方形，aspectFit 会精确填满、无留白，
+// 因此百分比坐标能严丝合缝贴合原图。
+// ⚠️ 以下三个坐标是按典型贩卖机结构预估的，请对照实际画面微调即可
+const HOTSPOTS = [
+  // label: 光点上方显示的名称；坐标松散锚定到对应区域并均匀铺开，避免扎堆
+  { key: "account", x: 82, y: 33, label: "付款账户" },
+  { key: "receipt", x: 46, y: 84, label: "凭证图片" },
+  { key: "category", x: 22, y: 46, label: "分类" },
+  { key: "date", x: 78, y: 52, label: "日期" },
+  { key: "note", x: 24, y: 66, label: "备注" },
+];
+const activeHotspot = ref("");
+
+// 光点名称标注：常驻显示在光点正上方（无动画）
+
+function hotspotStyle(key) {
+  const h = HOTSPOTS.find((v) => v.key === key) || { x: 50, y: 50 };
+  return { left: h.x + "%", top: h.y + "%" };
+}
+function toggleHotspot(key) {
+  activeHotspot.value = activeHotspot.value === key ? "" : key;
+}
+function closeHotspot() {
+  activeHotspot.value = "";
+}
+// 已录入内容的热点显示实心（一眼看出哪些已填）
+function hotspotFilled(key) {
+  if (key === "account") return !!draft.accountId;
+  if (key === "receipt") return (draft.imageUrls || []).length > 0;
+  if (key === "category") return !!draft.categoryId;
+  if (key === "note") return !!draft.note;
+  return false;
+}
+function pickAccount(id) {
+  draft.accountId = id;
+  closeHotspot();
+}
+
 const allCats = ref([]);
 const ledgers = ref([]);
 const members = ref([]); // 当前账本成员列表
@@ -924,7 +1133,7 @@ const selectedCategory = computed(() => {
 const quickEntries = ref([
   {
     key: "category",
-    title: "选择账本分类",
+    title: "选择分类",
     icon: cdn("/app_static/images/icon_book_category.png"),
     tagBg: "rgba(37,204,93,0.18)",
   },
@@ -2289,6 +2498,316 @@ onUnload(() => {
     padding: 0 32rpx;
   }
 
+  /* ── 贩卖机插画 + 可交互热点 ──
+     原图 600×600 正方形，容器同为 600×600 正方形 → aspectFit 精确填满，
+     热点用百分比定位即可严格贴合画面，不会漂移。 */
+  .gm-wrap {
+    position: relative;
+    z-index: 10; /* 高于下方 .amount-card(1)，低于 sheet-mask(50) / save-bar(30) */
+    width: 600rpx;
+    margin: 12rpx auto 0;
+  }
+  .type-bottom-icon {
+    display: block;
+    width: 600rpx;
+    height: 600rpx;
+  }
+  .gm-hint {
+    display: block;
+    margin: 4rpx 0 0;
+    text-align: center;
+    font-size: 20rpx;
+    color: var(--ink4);
+  }
+  /* 标记点：60rpx 触发区（保证易点），视觉核心 20rpx */
+  .gm-dot {
+    position: absolute;
+    z-index: 2;
+    width: 60rpx;
+    height: 60rpx;
+    margin: -30rpx 0 0 -30rpx; /* 让百分比坐标落在点的中心 */
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .gm-dot-core {
+    width: 20rpx;
+    height: 20rpx;
+    border-radius: 50%;
+    /* 品牌绿色阶渐变 g0 → g5（左上浅、右下深） */
+    background: linear-gradient(
+      135deg,
+      #f5fff7 0%,
+      #f1fff3 16%,
+      #ebfded 32%,
+      #acf5b7 58%,
+      #8ae99b 79%,
+      #25cc5d 100%
+    );
+    border: 3rpx solid rgba(255, 255, 255, 0.9);
+    box-shadow: 0 4rpx 12rpx rgba(0, 0, 0, 0.18);
+    animation: gm-pulse 1.8s ease-out infinite;
+    transition: transform 0.2s ease, border-color 0.2s ease;
+  }
+  /* 已填写：白环变品牌绿环（渐变底保留） */
+  .gm-dot.filled .gm-dot-core {
+    border-color: #25cc5d;
+  }
+  .gm-dot.on .gm-dot-core {
+    transform: scale(1.2);
+    animation: none;
+  }
+  @keyframes gm-pulse {
+    0% {
+      box-shadow: 0 0 0 0 rgba(37, 204, 93, 0.45);
+    }
+    70% {
+      box-shadow: 0 0 0 18rpx rgba(37, 204, 93, 0);
+    }
+    100% {
+      box-shadow: 0 0 0 0 rgba(37, 204, 93, 0);
+    }
+  }
+  /* 光点名称：常驻标注在光点正上方（无动画） */
+  .gm-callout {
+    position: absolute;
+    z-index: 2;
+    pointer-events: none;
+  }
+  .gm-callout-label {
+    position: absolute;
+    left: 0;
+    top: 0;
+    /* 水平居中对齐光点，并在点上方留 10rpx 间隙 */
+    transform: translate(-50%, calc(-100% - 10rpx));
+    white-space: nowrap;
+    padding: 2rpx 10rpx;
+    border-radius: 999rpx;
+    font-size: 13rpx;
+    font-weight: 700;
+    line-height: 1.2;
+    color: #0f1c14;
+  }
+  /* 气泡弹出框：更白更实，避免压在图上显暗 */
+  .gm-pop {
+    background: rgba(255, 255, 255, 0.76);
+    border: 1rpx solid rgba(255, 255, 255, 0.98);
+    backdrop-filter: blur(20px) saturate(1.3);
+    -webkit-backdrop-filter: blur(20px) saturate(1.3);
+    box-shadow:
+      0 6rpx 20rpx rgba(0, 0, 0, 0.08),
+      inset 0 1rpx 0 rgba(255, 255, 255, 1);
+  }
+  /* 光点名称药丸：保持轻透 */
+  .gm-callout-label {
+    background: rgba(255, 255, 255, 0.42);
+    border: 1rpx solid rgba(255, 255, 255, 0.96);
+    backdrop-filter: blur(18px) saturate(1.2);
+    -webkit-backdrop-filter: blur(18px) saturate(1.2);
+    box-shadow:
+      0 3rpx 14rpx rgba(0, 0, 0, 0.06),
+      inset 0 1rpx 0 rgba(255, 255, 255, 1);
+  }
+  /* 玻璃气泡：以热点为中心，上/下方展开由 below/above 决定 */
+  .gm-pop {
+    position: absolute;
+    z-index: 3;
+    width: 320rpx;
+    padding: 20rpx 24rpx;
+    border-radius: 24rpx;
+    box-sizing: border-box;
+  }
+  .gm-pop--below {
+    transform: translate(-50%, 28rpx);
+  }
+  .gm-pop--above {
+    transform: translate(-50%, calc(-100% - 28rpx));
+  }
+  .gm-pop-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 10rpx;
+  }
+  .gm-pop-title {
+    font-size: 24rpx;
+    font-weight: 700;
+    color: var(--ink);
+  }
+  .gm-pop-close {
+    font-size: 32rpx;
+    line-height: 1;
+    color: var(--ink4);
+    padding: 0 4rpx;
+  }
+  .gm-pop-btn {
+    margin-top: 14rpx;
+    padding: 12rpx 0;
+    border-radius: 999rpx;
+    text-align: center;
+    font-size: 24rpx;
+    font-weight: 700;
+    color: #fff;
+    background: linear-gradient(135deg, #4fd974, #25cc5d);
+  }
+  /* ① 显示屏 */
+  .gm-screen-row {
+    display: flex;
+    align-items: baseline;
+    justify-content: center;
+    gap: 4rpx;
+  }
+  .gm-screen-symbol {
+    font-size: 26rpx;
+    color: var(--ink4);
+  }
+  .gm-screen-amt {
+    font-size: 44rpx;
+    font-weight: 700;
+    color: var(--ink);
+  }
+  .gm-screen-sub {
+    display: block;
+    text-align: center;
+    font-size: 20rpx;
+    color: var(--ink4);
+    margin-top: 2rpx;
+  }
+  .gm-screen-type {
+    display: block;
+    text-align: center;
+    font-size: 20rpx;
+    font-weight: 600;
+    color: #25cc5d;
+    margin-top: 4rpx;
+  }
+  /* ② 账户列表 */
+  .gm-acc-scroll {
+    max-height: 220rpx;
+  }
+  .gm-acc-item {
+    display: flex;
+    align-items: center;
+    gap: 10rpx;
+    padding: 12rpx 0;
+    border-bottom: 1rpx solid rgba(15, 28, 20, 0.06);
+  }
+  .gm-acc-item.liability {
+    border-bottom: none;
+  }
+  .gm-acc-icon {
+    width: 36rpx;
+    height: 36rpx;
+    flex-shrink: 0;
+  }
+  .gm-acc-name {
+    flex: 1;
+    font-size: 24rpx;
+    color: var(--ink);
+  }
+  .gm-acc-item.liability .gm-acc-name {
+    color: #ff6b6b;
+  }
+  .gm-acc-sub {
+    font-size: 18rpx;
+    color: var(--ink4);
+  }
+  .gm-acc-check {
+    font-size: 24rpx;
+    font-weight: 700;
+    color: #25cc5d;
+  }
+  /* ③ 凭证图片 */
+  .gm-img-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10rpx;
+  }
+  .gm-img-thumb {
+    position: relative;
+    width: 80rpx;
+    height: 80rpx;
+  }
+  .gm-img {
+    width: 100%;
+    height: 100%;
+    border-radius: 12rpx;
+  }
+  .gm-img-remove {
+    position: absolute;
+    right: -4rpx;
+    top: -4rpx;
+    width: 32rpx;
+    height: 32rpx;
+    border-radius: 50%;
+    background: rgba(15, 28, 20, 0.6);
+    color: #fff;
+    font-size: 20rpx;
+    text-align: center;
+    line-height: 32rpx;
+  }
+  .gm-img-add {
+    width: 80rpx;
+    height: 80rpx;
+    border-radius: 12rpx;
+    border: 2rpx dashed rgba(37, 204, 93, 0.4);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+  }
+  .gm-img-add-plus {
+    font-size: 26rpx;
+    color: #25cc5d;
+    line-height: 1;
+  }
+  .gm-img-add-text {
+    font-size: 18rpx;
+    color: var(--ink4);
+    margin-top: 2rpx;
+  }
+  /* ④ 账本分类 */
+  .gm-cat-current {
+    display: flex;
+    align-items: center;
+    gap: 10rpx;
+  }
+  .gm-cat-icon {
+    width: 36rpx;
+    height: 36rpx;
+    flex-shrink: 0;
+  }
+  .gm-cat-name {
+    font-size: 26rpx;
+    font-weight: 700;
+    color: var(--ink);
+  }
+  .gm-cat-empty {
+    font-size: 22rpx;
+    color: var(--ink4);
+  }
+  /* ⑤ 日期 */
+  .gm-date-val {
+    display: block;
+    text-align: center;
+    font-size: 30rpx;
+    font-weight: 700;
+    color: var(--ink);
+  }
+  /* ⑥ 备注 */
+  .gm-note-input {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 12rpx 14rpx;
+    border-radius: 12rpx;
+    background: rgba(15, 28, 20, 0.05);
+    font-size: 24rpx;
+    color: var(--ink);
+  }
+  .gm-note-ph {
+    color: var(--ink4);
+  }
+
   .type-switch {
     position: relative;
     display: flex;
@@ -3355,11 +3874,7 @@ onUnload(() => {
     gap: 12rpx;
     margin: 14rpx 18rpx 0;
     padding: 14rpx 16rpx;
-    background: linear-gradient(
-      135deg,
-      rgba(37, 204, 93, 0.10),
-      rgba(37, 204, 93, 0.06)
-    );
+    background: linear-gradient(135deg, rgba(37, 204, 93, 0.1), rgba(37, 204, 93, 0.06));
     border: 2rpx solid rgba(37, 204, 93, 0.18);
     border-radius: 20rpx;
   }

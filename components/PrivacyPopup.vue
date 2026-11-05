@@ -1,18 +1,23 @@
 <template>
   <view v-if="state.show" class="privacy-overlay" @click.stop>
-    <!-- 待：画一个插画，小狗双手扶着卡牌，形成一种小狗向下看卡片内容的效果 -->
+    <!-- 插画（CDN 占位：小狗双手扶卡牌向下看；待替换正式插画） -->
+    <image
+      class="privacy-illus"
+      :src="cdn('/app_static/images/icon_privacy.png')"
+      mode="aspectFit"
+    />
     <view class="privacy-card">
       <!-- 标题 -->
       <view class="privacy-header">
-        <text class="privacy-title">隐私保护指引</text>
+        <text class="privacy-title">用户隐私保护提示</text>
       </view>
 
       <!-- 说明文案 -->
       <view class="privacy-body">
         <text class="privacy-text">
-          在使用余钱罐小程序前，请你仔细阅读并同意
-          <text class="privacy-link">{{ state.contractName }}</text>
-          。我们将收集你的微信 openid 用于账号标识，你的记账数据仅存储在云端个人账户中。你可在「设置」中随时注销账号并删除全部数据。
+          感谢您使用本应用，您使用本应用的服务之前请仔细阅读并同意
+          <text class="privacy-link" @click="openContract">{{ state.contractName }}</text>
+          。当您点击同意并开始使用产品服务时，即表示你已理解并同意该条款内容，该条款将对您产生法律约束力。如您拒绝，将无法使用相应服务。
         </text>
       </view>
 
@@ -35,8 +40,22 @@
 </template>
 
 <script setup>
-import { usePrivacy } from '@/stores/privacy.js'
-const { state, agreePrivacy, disagreePrivacy } = usePrivacy()
+import { usePrivacy } from "@/stores/privacy.js";
+import { cdn } from "@/utils/cdn.js";
+const { state, agreePrivacy, disagreePrivacy } = usePrivacy();
+
+// 点击协议名称 → 拉起微信隐私协议页面（仅小程序端有效，H5 无此能力）
+function openContract() {
+  // #ifdef MP-WEIXIN
+  if (typeof wx !== "undefined" && wx.openPrivacyContract) {
+    wx.openPrivacyContract({
+      fail: (err) => {
+        console.error("[privacy] openPrivacyContract fail:", err);
+      },
+    });
+  }
+  // #endif
+}
 </script>
 
 <style scoped lang="scss">
@@ -54,10 +73,17 @@ const { state, agreePrivacy, disagreePrivacy } = usePrivacy()
   background: rgba(0, 0, 0, 0.42);
   backdrop-filter: blur(8rpx);
   -webkit-backdrop-filter: blur(8rpx);
-  @include flex-center;
+  @include flex-center(column);
+}
+
+.privacy-illus {
+  width: 240rpx;
+  height: 240rpx;
+  margin-bottom: 20rpx;
 }
 
 .privacy-card {
+  transform: translateY(-65rpx);
   width: 630rpx;
   max-width: 90vw;
   padding: 48rpx 40rpx 36rpx;

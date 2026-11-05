@@ -69,10 +69,16 @@ function request(url) {
  */
 export async function fetchWeatherIcon(lat, lon) {
   const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current_weather=true`
+  console.log('[weather] 请求天气接口 lat/lon:', lat, lon)
+  console.log('[weather] 请求 URL:', url)
   const res = await request(url)
+  console.log('[weather] 接口原始返回:', JSON.stringify(res))
   const cw = res && res.data && res.data.current_weather
+  console.log('[weather] current_weather:', JSON.stringify(cw))
   if (!cw || cw.weathercode == null) throw new Error('天气数据缺失')
-  return wmoToIcon(cw.weathercode, cw.windspeed)
+  const icon = wmoToIcon(cw.weathercode, cw.windspeed)
+  console.log('[weather] weathercode:', cw.weathercode, 'windspeed:', cw.windspeed, '→ 图标:', icon)
+  return icon
 }
 
 export function randomWeatherIcon() {
