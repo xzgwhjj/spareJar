@@ -1,6 +1,7 @@
 <template>
   <!-- 待：所有图标都替换一下 -->
   <view class="wish-page" data-cmp="WishPage" @click="showMonthlyBubble = false">
+    <Toast />
     <!-- 极光背景 -->
     <view class="aurora-bg-wrap">
       <view class="aurora-bg-base" />

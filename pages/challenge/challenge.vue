@@ -16,11 +16,33 @@
     <!-- 顶部（固定在极光背景之上，独立于滚动区，避免被胶囊遮挡） -->
     <view class="topbar" :style="{ paddingTop: topbarPad + 'px' }">
       <view class="topbar-left">
-        <text class="topbar-sub">挑战中心</text>
-        <text class="topbar-title">🏆 余钱罐挑战</text>
+        <text class="topbar-sub">{{
+          activeTab === "challenge" ? "挑战中心" : "健康 · 餐饮轻记录"
+        }}</text>
+        <text class="topbar-title">{{
+          activeTab === "challenge" ? "🏆 余钱罐挑战" : "💚 钱与热量双轨"
+        }}</text>
       </view>
-      <view class="streak-badge badge-pulse flame-pulse">
+      <view v-show="activeTab === 'challenge'" class="streak-badge badge-pulse flame-pulse">
         <text>🔥 连击 {{ streakDays }} 天</text>
+      </view>
+    </view>
+
+    <!-- 页内分段 tab：余钱罐挑战 / 钱与热量双轨（海盐玻璃质感，同首页 alloc-tabs） -->
+    <view class="seg-tabs">
+      <view
+        class="seg-tab"
+        :class="{ on: activeTab === 'challenge' }"
+        @click="activeTab = 'challenge'"
+      >
+        <text class="seg-tab-text">🏆 余钱罐挑战</text>
+      </view>
+      <view
+        class="seg-tab"
+        :class="{ on: activeTab === 'track' }"
+        @click="activeTab = 'track'"
+      >
+        <text class="seg-tab-text">💚 双轨</text>
       </view>
     </view>
 
@@ -31,6 +53,8 @@
       :show-scrollbar="false"
       style="z-index: 2"
     >
+      <!-- Tab 1：余钱罐挑战（原有内容整体包一层 v-show，切走时保留状态） -->
+      <view v-show="activeTab === 'challenge'">
       <!-- 每日挑战 -->
       <view class="card-slide-1">
         <view class="ch-glass daily-card">
@@ -435,6 +459,12 @@
           </view>
         </view>
       </view>
+      </view>
+
+      <!-- Tab 2：钱与热量双轨（从首页迁入；v-show 保留组件状态） -->
+      <view v-show="activeTab === 'track'">
+        <HealthDualTrack />
+      </view>
     </scroll-view>
 
     <!-- 日历查看弹层 -->
@@ -540,6 +570,7 @@ import { onShow } from "@dcloudio/uni-app";
 import TabBar from "@/components/tabbar/tabbar.vue";
 import RingProgress from "@/components/ring-progress/ring-progress.vue";
 import CalendarPeriodPicker from "@/components/calendar-period-picker/calendar-period-picker.vue";
+import HealthDualTrack from "./components/HealthDualTrack.vue";
 import { useUserStore } from "@/stores/user.js";
 import { requireLogin } from '@/utils/guard.js';
 import { listLedgers } from "@/api/sparejar.js";
@@ -548,6 +579,9 @@ import { formatMonthKey, formatYearKey } from "@/utils/date.js";
 
 const store = useUserStore();
 const toast = (title, icon = "none") => uni.showToast({ title, icon });
+
+// 页内分段 tab：challenge=余钱罐挑战，track=钱与热量双轨（v-show 保留各自状态）
+const activeTab = ref("challenge");
 
 // 动态计算顶栏上边距，避开微信状态栏 + 右上角胶囊按钮（全机型适配）
 // 注意：该值为系统 px（来自 getWindowInfo），不可转 rpx，直接注入 style
@@ -1164,6 +1198,44 @@ onShow(refresh);
   flex-direction: column;
   align-items: flex-start;
 }
+/* 页内分段 tab：TopBar/alloc-tabs 同款海盐玻璃质感 */
+.seg-tabs {
+  flex-shrink: 0;
+  display: flex;
+  gap: 8rpx;
+  margin: 0 32rpx 20rpx;
+  padding: 6rpx;
+  border-radius: 32rpx;
+  background: rgba(255, 255, 255, 0.55);
+  box-shadow: inset 0 2rpx 3rpx rgba(255, 255, 255, 0.6),
+    0 2rpx 10rpx rgba(40, 30, 80, 0.06);
+
+  .seg-tab {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 64rpx;
+    border-radius: 26rpx;
+    transition: background 0.2s, box-shadow 0.2s;
+
+    &.on {
+      background: rgba(255, 255, 255, 0.92);
+      box-shadow: inset 0 0 0 2rpx rgba(255, 255, 255, 0.8),
+        0 2rpx 8rpx rgba(34, 169, 240, 0.15);
+    }
+  }
+
+  .seg-tab-text {
+    font-size: 26rpx;
+    font-weight: 800;
+    color: var(--ink3, #7183a3);
+  }
+
+  .seg-tab.on .seg-tab-text {
+    color: var(--g5, #22A9F0);
+  }
+}
 .page-scroll {
   flex: 1;
   min-height: 0;
@@ -1333,11 +1405,104 @@ onShow(refresh);
 }
 
 /* 近7日 / 日历规格 柱状热力图 */
+/* 近 7 日热力：tabbar 同款液态玻璃面板 —— 近全透底 + 轻散射 +
+   椭圆折射环/镜面高光 + 多层 inset 抛光棱；外扩晕带与色散环由伪元素承担 */
 .week-row {
   margin-top: 28rpx;
   display: flex;
   flex-direction: column;
   gap: 10rpx;
+  position: relative;
+  border-radius: 24rpx;
+  padding: 20rpx 22rpx;
+  /* 边缘折射晕带：外扩一圈强滤镜，mask 挖空中心，只留边缘扭曲 */
+  &::before {
+    content: "";
+    position: absolute;
+    inset: -12rpx;
+    border-radius: 36rpx;
+    z-index: 0;
+    pointer-events: none;
+    backdrop-filter: blur(22rpx) saturate(230%) contrast(1.35) brightness(1.12);
+    -webkit-backdrop-filter: blur(22rpx) saturate(230%) contrast(1.35) brightness(1.12);
+    -webkit-mask: radial-gradient(
+      ellipse at 50% 50%,
+      transparent calc(100% - 26rpx),
+      #000 calc(100% - 8rpx)
+    );
+    mask: radial-gradient(
+      ellipse at 50% 50%,
+      transparent calc(100% - 26rpx),
+      #000 calc(100% - 8rpx)
+    );
+  }
+  /* 彩虹色散环：斜向多段渐变，亮在最外缘 */
+  &::after {
+    content: "";
+    position: absolute;
+    inset: -2rpx;
+    border-radius: 26rpx;
+    z-index: 0;
+    pointer-events: none;
+    background: linear-gradient(
+      105deg,
+      rgba(255, 150, 90, 0.6),
+      rgba(255, 255, 255, 0) 26%,
+      rgba(90, 180, 255, 0.65) 50%,
+      rgba(255, 255, 255, 0) 74%,
+      rgba(255, 150, 90, 0.6)
+    );
+    -webkit-mask: radial-gradient(
+      ellipse at 50% 50%,
+      transparent calc(100% - 16rpx),
+      #000 calc(100% - 6rpx)
+    );
+    mask: radial-gradient(
+      ellipse at 50% 50%,
+      transparent calc(100% - 16rpx),
+      #000 calc(100% - 6rpx)
+    );
+  }
+  background-image:
+    radial-gradient(
+      ellipse at 50% 50%,
+      transparent 52%,
+      rgba(255, 255, 255, 0.12) 68%,
+      rgba(255, 255, 255, 0.55) 84%,
+      rgba(186, 230, 253, 0.42) 92%,
+      rgba(186, 230, 253, 0.34) 96%,
+      rgba(255, 255, 255, 0.72) 100%
+    ),
+    radial-gradient(circle at 8% 20%, rgba(255, 255, 255, 0.65), transparent 32%),
+    radial-gradient(circle at 92% 10%, rgba(125, 211, 252, 0.34), transparent 46%),
+    linear-gradient(
+      135deg,
+      rgba(255, 255, 255, 0.1),
+      rgba(255, 255, 255, 0.02) 55%,
+      rgba(147, 197, 253, 0.1)
+    );
+  backdrop-filter: blur(2rpx) saturate(170%) contrast(1.06) brightness(1.02);
+  -webkit-backdrop-filter: blur(2rpx) saturate(170%) contrast(1.06) brightness(1.02);
+  box-shadow:
+    inset 0 0 0 2rpx rgba(255, 255, 255, 0.6),
+    inset 0 3rpx 4rpx rgba(255, 255, 255, 0.85),
+    inset 3rpx 0 5rpx rgba(255, 255, 255, 0.5),
+    inset 0 -3rpx 6rpx rgba(24, 120, 184, 0.2),
+    inset -3rpx 0 6rpx rgba(24, 120, 184, 0.16),
+    inset 3rpx 0 6rpx rgba(186, 230, 253, 0.26),
+    inset -3rpx 0 6rpx rgba(125, 211, 252, 0.3),
+    inset 0 3rpx 6rpx rgba(125, 211, 252, 0.12),
+    inset 0 -3rpx 6rpx rgba(186, 230, 253, 0.1),
+    inset 0 10rpx 18rpx -10rpx rgba(255, 255, 255, 0.4),
+    inset 0 0 12rpx rgba(255, 255, 255, 0.32),
+    inset 0 0 34rpx rgba(255, 255, 255, 0.14);
+}
+/* 内容抬到伪元素之上，避免被折射晕带/色散环盖住 */
+.week-head,
+.week-bars,
+.week-loading {
+  position: relative;
+  z-index: 1;
 }
 .week-head {
   display: flex;

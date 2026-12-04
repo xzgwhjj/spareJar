@@ -2,89 +2,42 @@
 
 // 预置分类：不再使用二级 group 分组，所有分类平铺展示。
 // sort_order 在 type 内全局连续编号（支出 1..N、收入 1..M），保证平铺顺序稳定。
+// 支出分类（15 类）：icon_file 对应 CDN 的 /app_static/images/icon_*.png，
+// 入库时生成 icon_type:'image' + icon_url；icon 保留 emoji 兜底（icon 字段限长 64）。
 const PRESET_EXPENSE_CATEGORIES = [
-  { name: '房租', icon: '🏠', sort_order: 1 },
-  { name: '房贷', icon: '🏦', sort_order: 2 },
-  { name: '车贷', icon: '🚗', sort_order: 3 },
-  { name: '水费', icon: '💧', sort_order: 4 },
-  { name: '电费', icon: '💡', sort_order: 5 },
-  { name: '燃气费', icon: '🔥', sort_order: 6 },
-  { name: '物业费', icon: '🏢', sort_order: 7 },
-  { name: '宽带网络', icon: '🌐', sort_order: 8 },
-  { name: '固定话费', icon: '📱', sort_order: 9 },
-  { name: '长期保险', icon: '🛡️', sort_order: 10 },
-  { name: '订阅会员', icon: '📺', sort_order: 11 },
-  { name: '餐饮', icon: '🍜', sort_order: 12 },
-  { name: '外卖', icon: '🥡', sort_order: 13 },
-  { name: '咖啡奶茶', icon: '🧋', sort_order: 14 },
-  { name: '生鲜超市', icon: '🛒', sort_order: 15 },
-  { name: '便利店', icon: '🏪', sort_order: 16 },
-  { name: '交通', icon: '🚌', sort_order: 17 },
-  { name: '打车', icon: '🚕', sort_order: 18 },
-  { name: '加油', icon: '⛽', sort_order: 19 },
-  { name: '停车费', icon: '🅿️', sort_order: 20 },
-  { name: '通讯费', icon: '📞', sort_order: 21 },
-  { name: '快递', icon: '📦', sort_order: 22 },
-  { name: '服饰', icon: '👕', sort_order: 23 },
-  { name: '鞋包', icon: '👟', sort_order: 24 },
-  { name: '美容美发', icon: '💇', sort_order: 25 },
-  { name: '护肤化妆', icon: '💄', sort_order: 26 },
-  { name: '家居用品', icon: '🛋️', sort_order: 27 },
-  { name: '厨具', icon: '🍳', sort_order: 28 },
-  { name: '数码电器', icon: '📱', sort_order: 29 },
-  { name: '旅游', icon: '✈️', sort_order: 30 },
-  { name: '酒店住宿', icon: '🏨', sort_order: 31 },
-  { name: '电影演出', icon: '🎬', sort_order: 32 },
-  { name: '游戏', icon: '🎮', sort_order: 33 },
-  { name: '运动健身', icon: '🏋️', sort_order: 34 },
-  { name: '爱好手工', icon: '🎨', sort_order: 35 },
-  { name: '宠物用品', icon: '🐱', sort_order: 36 },
-  { name: '书籍杂志', icon: '📚', sort_order: 37 },
-  { name: '门诊', icon: '🏥', sort_order: 38 },
-  { name: '药品', icon: '💊', sort_order: 39 },
-  { name: '体检', icon: '🩺', sort_order: 40 },
-  { name: '医疗险', icon: '🛡️', sort_order: 41 },
-  { name: '牙科', icon: '🦷', sort_order: 42 },
-  { name: '学费', icon: '🎓', sort_order: 43 },
-  { name: '培训课程', icon: '📖', sort_order: 44 },
-  { name: '网课', icon: '💻', sort_order: 45 },
-  { name: '考试报名', icon: '📝', sort_order: 46 },
-  { name: '育儿早教', icon: '👶', sort_order: 47 },
-  { name: '礼金份子', icon: '🧧', sort_order: 48 },
-  { name: '聚会请客', icon: '🍻', sort_order: 49 },
-  { name: '人情往来', icon: '🎁', sort_order: 50 },
-  { name: '捐赠公益', icon: '❤️', sort_order: 51 },
-  { name: '维修费', icon: '🔧', sort_order: 52 },
-  { name: '罚款', icon: '💸', sort_order: 53 },
-  { name: '遗失损坏', icon: '💔', sort_order: 54 },
-  { name: '其他', icon: '📦', sort_order: 55 }
+  { name: '餐饮', icon: '🍜', icon_file: 'icon_dining', sort_order: 1 },
+  { name: '交通', icon: '🚌', icon_file: 'icon_transport', sort_order: 2 },
+  { name: '购物', icon: '🛒', icon_file: 'icon_shopping', sort_order: 3 },
+  { name: '居家', icon: '🏠', icon_file: 'icon_home', sort_order: 4 },
+  { name: '通讯', icon: '📱', icon_file: 'icon_communication', sort_order: 5 },
+  { name: '娱乐', icon: '🎬', icon_file: 'icon_entertainment', sort_order: 6 },
+  { name: '医疗', icon: '🏥', icon_file: 'icon_medical', sort_order: 7 },
+  { name: '教育', icon: '🎓', icon_file: 'icon_education', sort_order: 8 },
+  { name: '工作', icon: '💼', icon_file: 'icon_work', sort_order: 9 },
+  { name: '亲子', icon: '👶', icon_file: 'icon_parent_child', sort_order: 10 },
+  { name: '宠物', icon: '🐱', icon_file: 'icon_pet', sort_order: 11 },
+  { name: '人情社交', icon: '🧧', icon_file: 'icon_social', sort_order: 12 },
+  { name: '保险', icon: '🛡️', icon_file: 'icon_insurance', sort_order: 13 },
+  { name: '运动健身', icon: '🏋️', icon_file: 'icon_fitness', sort_order: 14 },
+  { name: '其他', icon: '📦', icon_file: 'icon_other', sort_order: 15 }
 ]
 
 
+// 收入分类（13 类）：同支出，icon_file 生成 icon_url 入库，icon 为 emoji 兜底。
 const PRESET_INCOME_CATEGORIES = [
-  { name: '工资薪资', icon: '💰', sort_order: 1 },
-  { name: '奖金', icon: '🏆', sort_order: 2 },
-  { name: '绩效', icon: '📊', sort_order: 3 },
-  { name: '兼职', icon: '💼', sort_order: 4 },
-  { name: '劳务报酬', icon: '🤝', sort_order: 5 },
-  { name: '稿费', icon: '🖊️', sort_order: 6 },
-  { name: '经营收入', icon: '🏪', sort_order: 7 },
-  { name: '房租收入', icon: '🏠', sort_order: 8 },
-  { name: '理财收益', icon: '📈', sort_order: 9 },
-  { name: '股息分红', icon: '💹', sort_order: 10 },
-  { name: '利息', icon: '🏦', sort_order: 11 },
-  { name: '版权版税', icon: '📜', sort_order: 12 },
-  { name: '投资回报', icon: '💎', sort_order: 13 },
-  { name: '退款', icon: '↩️', sort_order: 14 },
-  { name: '报销', icon: '🧾', sort_order: 15 },
-  { name: '礼金收受', icon: '🧧', sort_order: 16 },
-  { name: '政府补贴', icon: '🏛️', sort_order: 17 },
-  { name: '赔偿金', icon: '💼', sort_order: 18 },
-  { name: '赡养资助', icon: '🤲', sort_order: 19 },
-  { name: '中奖', icon: '🎰', sort_order: 20 },
-  { name: '二手转卖', icon: '🔄', sort_order: 21 },
-  { name: '红包', icon: '🧧', sort_order: 22 },
-  { name: '其他', icon: '📦', sort_order: 23 }
+  { name: '工资薪金', icon: '💰', icon_file: 'icon_salary', sort_order: 1 },
+  { name: '副业兼职', icon: '💼', icon_file: 'icon_side_income', sort_order: 2 },
+  { name: '投资收益', icon: '📈', icon_file: 'icon_invest_return', sort_order: 3 },
+  { name: '人情收入', icon: '🧧', icon_file: 'icon_gift_income', sort_order: 4 },
+  { name: '退款返利', icon: '↩️', icon_file: 'icon_refund_rebate', sort_order: 5 },
+  { name: '报销收入', icon: '🧾', icon_file: 'icon_reimbursement', sort_order: 6 },
+  { name: '经营收入', icon: '🏪', icon_file: 'icon_business_income', sort_order: 7 },
+  { name: '房租收入', icon: '🏠', icon_file: 'icon_rent_income', sort_order: 8 },
+  { name: '稿酬劳务', icon: '✍️', icon_file: 'icon_royalty_labor', sort_order: 9 },
+  { name: '补贴津贴', icon: '🎁', icon_file: 'icon_subsidy', sort_order: 10 },
+  { name: '奖金分红', icon: '🏆', icon_file: 'icon_bonus_dividend', sort_order: 11 },
+  { name: '二手转卖', icon: '🔄', icon_file: 'icon_resale', sort_order: 12 },
+  { name: '其他收入', icon: '📦', icon_file: 'icon_other_income', sort_order: 13 }
 ]
 
 
@@ -138,6 +91,28 @@ const OCR_TENCENT = {
   secretKey: process.env.TENCENT_SECRET_KEY || '',
 }
 
+// 前端网页托管 CDN 基址（与前端 utils/cdn.js 的 CDN_BASE 保持一致）。
+// 云函数为 CommonJS，无法直接 import 前端 ESM 模块，故此处单独定义。
+const CDN_BASE = 'https://env-00jy6jupik80-static.normal.cloudstatic.cn'
+
+/**
+ * 分类图标：只存相对路径，域名由前端 utils/cdn.js 的 cdn()/resolveCover() 统一拼，
+ * 以后换 CDN 域名不必改数据库（完整 URL / cloud:// fileID 由 resolveCover 兼容）。
+ */
+function categoryIconPath(iconFile) {
+  return iconFile ? `/app_static/images/${iconFile}.png` : ''
+}
+
+// 新用户注册时的默认头像池：建档时随机取一张，存完整 URL 到 users.avatar_url
+const DEFAULT_AVATAR_IMAGES = [
+  'icon_yield_flat.png',
+  'icon_yield.png',
+  'icon_goal_flat.png',
+  'icon_goal.png',
+  'icon_quota_flat.png',
+  'icon_quota.png',
+]
+
 module.exports = {
   PRESET_EXPENSE_CATEGORIES,
   PRESET_INCOME_CATEGORIES,
@@ -148,4 +123,7 @@ module.exports = {
   OCR_PROVIDER,
   OCR_BAIDU,
   OCR_TENCENT,
+  CDN_BASE,
+  categoryIconPath,
+  DEFAULT_AVATAR_IMAGES,
 }

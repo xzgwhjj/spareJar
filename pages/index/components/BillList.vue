@@ -1,9 +1,17 @@
 <template>
   <view class="bill-list card-in-1" style="margin: 20rpx 32rpx 0" data-cmp="BillList">
-    <view class="glass-mid" style="padding: 28rpx 32rpx">
+    <view
+      class="glass-mid bill-glass"
+      :class="{ 'bill-glass--empty': bills.length === 0 }"
+    >
+      <!-- 整圈彩色亮边：与结余池同款色散描边（暖橙↔蓝），SVG 贴合圆角 -->
+      <view class="bill-glass-edge" />
+      <!-- 固定头部（不随列表滚动）：空态时隐藏右上按钮，由空态 CTA 独占添加动作，
+           避免同屏「记一笔」入口重复 -->
       <view class="bill-header">
         <text class="bill-header-title">今日账单</text>
         <view
+          v-if="bills.length > 0"
           class="bill-add"
           hover-class="bill-add--hover"
           hover-stay-time="60"
@@ -19,45 +27,65 @@
         </view>
       </view>
 
-      <view
-        v-for="(bill, i) in bills"
-        :key="bill.id"
-        class="bill-row"
-        :class="{ last: i === bills.length - 1 }"
-        @click="editBill(bill)"
+      <!-- 列表滚动区：仅有账单时渲染（空态不需要滚动容器）；彩边层在最外层不跟着滚 -->
+      <scroll-view
+        v-if="bills.length > 0"
+        class="bill-scroll"
+        scroll-y
+        enhanced
+        :show-scrollbar="false"
       >
-        <view class="bill-icon-box" :style="{ background: bill.bg }">
-          <text class="bill-icon">{{ bill.icon }}</text>
-        </view>
-        <view class="bill-info">
-          <text class="bill-name">{{ bill.name }}</text>
-          <text class="bill-meta">{{ bill.cat }} · {{ bill.time }}</text>
-        </view>
-        <image
-          v-if="bill.stickerImage"
-          :src="bill.stickerImage"
-          mode="aspectFill"
-          class="bill-sticker"
-        />
-        <text class="bill-amount" :class="bill.income ? 'income' : 'expense'">{{
-          bill.amountText
-        }}</text>
         <view
-          class="bill-del"
-          @click.stop="confirmDelete(bill)"
-          hover-class="bill-del-hover"
+          v-for="(bill, i) in bills"
+          :key="bill.id"
+          class="bill-row"
+          :class="{ last: i === bills.length - 1 }"
+          @click="editBill(bill)"
         >
-          <text class="bill-del-icon">🗑️</text>
+          <view class="bill-icon-box" :style="{ background: bill.bg }">
+            <text class="bill-icon">{{ bill.icon }}</text>
+          </view>
+          <view class="bill-info">
+            <text class="bill-name">{{ bill.name }}</text>
+            <text class="bill-meta">{{ bill.cat }} · {{ bill.time }}</text>
+          </view>
+          <image
+            v-if="bill.stickerImage"
+            :src="bill.stickerImage"
+            mode="aspectFill"
+            class="bill-sticker"
+          />
+          <text class="bill-amount" :class="bill.income ? 'income' : 'expense'">{{
+            bill.amountText
+          }}</text>
+          <view
+            class="bill-del"
+            @click.stop="confirmDelete(bill)"
+            hover-class="bill-del-hover"
+          >
+            <text class="bill-del-icon">🗑️</text>
+          </view>
         </view>
-      </view>
-      <view v-if="bills.length === 0" class="bill-empty">
-        <image
-          :src="cdn('/app_static/images/icon_no_record.png')"
-          class="bill-empty-icon"
-          mode="aspectFit"
-        ></image>
+      </scroll-view>
+      <!-- 空态：独立于滚动容器，无账单时直接显示 -->
+      <view v-else class="bill-empty">
+        <view class="bill-empty-halo">
+          <image
+            :src="cdn('/app_static/images/icon_no_bill.png')"
+            class="bill-empty-icon"
+            mode="aspectFit"
+          ></image>
+        </view>
 
         <text class="bill-empty-text">今天还没有账单，去记一笔吧</text>
+        <view
+          class="bill-empty-cta"
+          hover-class="bill-empty-cta--hover"
+          @click="addRecord"
+        >
+          <text class="bill-empty-cta-plus">＋</text>
+          <text class="bill-empty-cta-text">记一笔</text>
+        </view>
       </view>
     </view>
   </view>
@@ -158,18 +186,67 @@ const confirmDelete = (bill) => {
 .bill-list {
   @include sj-theme-css-vars;
 }
+
+/* 账单卡液态玻璃：覆盖全局 .glass-mid 的重毛玻璃，对齐结余池同款
+   近全透底 + 极轻散射（blur 2rpx）+ 细抛光棱 */
+.bill-glass {
+  position: relative;
+  border: 0;
+  /* 固定高度：有账单显示多列、空态矮一档；内部列表用 scroll-view 滚动 */
+  height: 560rpx;
+  box-sizing: border-box;
+  padding: 28rpx 32rpx;
+  display: flex;
+  flex-direction: column;
+  &.bill-glass--empty {
+    /* 空态需容纳：卡片 padding 56 + 头部(~76) + 光晕240 + gap20 + 文字~34 + CTA ~92 + 空态 padding 80 ≈ 598rpx */
+    height: 600rpx;
+  }
+  background-image: radial-gradient(
+      circle at 8% 20%,
+      rgba(255, 255, 255, 0.42),
+      transparent 34%
+    ),
+    radial-gradient(circle at 92% 8%, rgba(116, 208, 255, 0.1), transparent 46%),
+    linear-gradient(180deg, rgba(237, 247, 255, 0.14), rgba(255, 255, 255, 0) 100%);
+  backdrop-filter: blur(2rpx) saturate(125%) brightness(1.02);
+  -webkit-backdrop-filter: blur(2rpx) saturate(125%) brightness(1.02);
+  box-shadow: inset 0 2rpx 3rpx rgba(255, 255, 255, 0.55),
+    inset 3rpx 0 6rpx rgba(125, 211, 252, 0.14),
+    inset -3rpx 0 6rpx rgba(186, 230, 253, 0.12),
+    inset 0 10rpx 18rpx -10rpx rgba(255, 255, 255, 0.26);
+
+  /* 整圈彩色亮边：与结余池同款 SVG 色散描边，rx 按卡片圆角 32rpx */
+  .bill-glass-edge {
+    position: absolute;
+    inset: 0;
+    z-index: 3;
+    pointer-events: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 750 480' preserveAspectRatio='none'%3E%3Cdefs%3E%3ClinearGradient id='e' x1='0' y1='0' x2='1' y2='0'%3E%3Cstop offset='0' stop-color='%23FF965A' stop-opacity='.25'/%3E%3Cstop offset='.14' stop-color='%23FF965A' stop-opacity='.08'/%3E%3Cstop offset='.24' stop-color='%23FFFFFF' stop-opacity='0'/%3E%3Cstop offset='.5' stop-color='%2345BEFF' stop-opacity='.5'/%3E%3Cstop offset='.76' stop-color='%23FFFFFF' stop-opacity='0'/%3E%3Cstop offset='.86' stop-color='%23FF965A' stop-opacity='.08'/%3E%3Cstop offset='1' stop-color='%23FF965A' stop-opacity='.25'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect x='1' y='1' width='748' height='478' rx='32' fill='none' stroke='url(%23e)' stroke-width='2'/%3E%3C/svg%3E");
+    background-size: 100% 100%;
+    background-repeat: no-repeat;
+  }
+
+  /* 列表滚动区：吃掉卡片扣除头部后的剩余高度，超出向下滚 */
+  .bill-scroll {
+    flex: 1;
+    min-height: 0;
+    width: 100%;
+  }
+}
 .bill-header {
   display: flex;
   align-items: center;
   gap: 12rpx;
   margin-bottom: 24rpx;
+  flex-shrink: 0;
 }
 .bill-header-icon {
   font-size: 24rpx;
   color: var(--g5);
 }
 .bill-header-title {
-  font-size: 26rpx;
+  font-size: 32rpx;
   font-weight: 700;
   color: var(--ink);
 }
@@ -190,7 +267,8 @@ const confirmDelete = (bill) => {
   width: 52rpx;
   height: 52rpx;
   border-radius: 999rpx;
-  background: var(--g5);
+  /* g5→g9→g10 渐变底（硬编码，不依赖 CSS 变量注入） */
+  background: linear-gradient(90deg, #22A9F0, #75B8FA, #5297EB);
   overflow: hidden;
   transition: width 0.45s cubic-bezier(0.65, 0, 0.076, 1);
 }
@@ -233,10 +311,14 @@ const confirmDelete = (bill) => {
   justify-content: center;
   box-sizing: border-box;
   padding-left: 52rpx; /* 让开左侧圆形 */
-  color: var(--g5);
   font-size: 26rpx;
   font-weight: 700;
   line-height: 1;
+  /* g5→g9→g10 渐变字（硬编码色值，background-clip:text） */
+  background: linear-gradient(90deg, #22A9F0, #75B8FA, #5297EB);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
   transition: color 0.45s cubic-bezier(0.65, 0, 0.076, 1);
 }
 /* 展开态：hover-class 在小程序里等同这里的 :hover */
@@ -248,6 +330,8 @@ const confirmDelete = (bill) => {
   transform: translate(10rpx, 0);
 }
 .bill-add--hover .bill-add-text {
+  /* 圆形展开铺满时文字反白：先撤掉渐变字背景，再设白色 */
+  background: none;
   color: #fff;
 }
 
@@ -331,14 +415,57 @@ const confirmDelete = (bill) => {
   flex-direction: column;
   align-items: center;
   gap: 20rpx;
-  padding: 56rpx 0 36rpx;
+  padding: 40rpx 0 32rpx;
+}
+/* 空态光晕：给插画一个柔和的舞台背景，填补空态的视觉空洞 */
+.bill-empty-halo {
+  width: 240rpx;
+  height: 240rpx;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(
+    circle at 50% 42%,
+    rgba(186, 230, 253, 0.55),
+    rgba(116, 208, 255, 0.14) 60%,
+    transparent 74%
+  );
 }
 .bill-empty-icon {
-  width: 200rpx;
-  height: 200rpx;
+  width: 184rpx;
+  height: 184rpx;
 }
 .bill-empty-text {
   font-size: 24rpx;
   color: var(--ink4);
+}
+/* 空态主 CTA：与「记一笔」按钮同款蓝渐变，按下有缩放反馈 */
+.bill-empty-cta {
+  margin-top: 4rpx;
+  display: flex;
+  align-items: center;
+  gap: 8rpx;
+  padding: 16rpx 46rpx;
+  border-radius: 999rpx;
+  background: linear-gradient(90deg, #22a9f0, #75b8fa, #5297eb);
+  box-shadow: 0 10rpx 28rpx rgba(34, 169, 240, 0.32);
+  transition: opacity 0.2s ease, transform 0.2s ease;
+  cursor: pointer;
+}
+.bill-empty-cta--hover {
+  opacity: 0.86;
+  transform: scale(0.97);
+}
+.bill-empty-cta-plus {
+  font-size: 24rpx;
+  color: #fff;
+  line-height: 1;
+}
+.bill-empty-cta-text {
+  font-size: 26rpx;
+  font-weight: 700;
+  color: #fff;
+  line-height: 1;
 }
 </style>

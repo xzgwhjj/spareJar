@@ -8,8 +8,21 @@ const ids = require('../utils/id')
 const ledger = require('./ledger')
 const {
   PRESET_EXPENSE_CATEGORIES,
-  PRESET_INCOME_CATEGORIES
+  PRESET_INCOME_CATEGORIES,
+  CDN_BASE,
+  categoryIconPath,
+  DEFAULT_AVATAR_IMAGES
 } = require('../core/constants')
+
+/**
+ * 新用户默认头像：从预设池随机取一张，返回完整 CDN URL。
+ * 仅在新用户建档时调用一次并落库，之后 initUser 幂等读取已有文档，头像固定不变。
+ * 存完整 https:// 地址：profile.vue 直接把 avatar_url 当 URL 渲染，不解析相对路径。
+ */
+function pickDefaultAvatarUrl() {
+  const name = DEFAULT_AVATAR_IMAGES[Math.floor(Math.random() * DEFAULT_AVATAR_IMAGES.length)]
+  return `${CDN_BASE}/app_static/images/${name}`
+}
 
 async function updateOnboarding(userId, step, done) {
   const db = getDb()
@@ -184,7 +197,8 @@ async function initUser(userId, profile = {}) {
     userDoc = {
       user_id: userId,
       nickname: profile.nickname || '',
-      avatar_url: profile.avatar_url || '',
+      // 注册建档时随机分配一张默认头像；若前端显式传入 avatar_url 则优先使用
+      avatar_url: profile.avatar_url || pickDefaultAvatarUrl(),
       timezone: profile.timezone || 'Asia/Shanghai',
       onboarding_done: false,
       onboarding_step: 0,
@@ -300,7 +314,8 @@ async function initUser(userId, profile = {}) {
   // 预置分类：按 type+name 去重，重复登录不会插入重复分类
   const existingCats = await getDb().collection('categories')
     .where({ user_id: userId })
-    .field({ name: true, type: true, is_system: true, _id: true })
+    .field({ name: true, type: true, is_system: true, is_hidden: true, icon: true, icon_type: true, icon_url: true, sort_order: true, _id: true })
+    .limit(1000)
     .get()
   const have = new Set()
   for (const c of (existingCats.data || [])) {
@@ -311,6 +326,7 @@ async function initUser(userId, profile = {}) {
     if (have.has(`expense:${c.name}`)) continue
     categoryDocs.push({
       user_id: userId, type: 'expense', name: c.name, icon: c.icon, desc: '',
+      icon_type: 'image', icon_url: categoryIconPath(c.icon_file),
       is_system: true, is_hidden: false, sort_order: c.sort_order, merged_to_id: null, created_at: ts
     })
   }
@@ -318,6 +334,7 @@ async function initUser(userId, profile = {}) {
     if (have.has(`income:${c.name}`)) continue
     categoryDocs.push({
       user_id: userId, type: 'income', name: c.name, icon: c.icon, desc: '',
+      icon_type: 'image', icon_url: categoryIconPath(c.icon_file),
       is_system: true, is_hidden: false, sort_order: c.sort_order, merged_to_id: null, created_at: ts
     })
   }
@@ -327,6 +344,36 @@ async function initUser(userId, profile = {}) {
     } catch (err) {
       // 并发 initUser 已插入同名分类：幂等跳过
       if (!isDuplicateKeyError(err)) throw err
+    }
+  }
+
+  // 临时迁移（测试阶段）：把旧的预置分类收敛到新清单（支出 15 类 + 收入 13 类）。
+  // 只处理 is_system:true 的预置分类：命中新清单的同步 icon/icon_url/sort_order 并确保可见；
+  // 多余的软隐藏（历史账单仍可经 allCategories include_hidden 回显，不会丢引用）。
+  // 自定义分类一律不动。幂等，重复登录无副作用；清单稳定后可删掉本段。
+  const targetByType = {
+    expense: new Map(PRESET_EXPENSE_CATEGORIES.map((c) => [c.name, { icon: c.icon, icon_url: categoryIconPath(c.icon_file), sort_order: c.sort_order }])),
+    income: new Map(PRESET_INCOME_CATEGORIES.map((c) => [c.name, { icon: c.icon, icon_url: categoryIconPath(c.icon_file), sort_order: c.sort_order }])),
+  }
+  for (const c of (existingCats.data || [])) {
+    if (!c.is_system || !targetByType[c.type]) continue
+    const target = targetByType[c.type].get(c.name)
+    const patch = {}
+    if (target) {
+      if (c.is_hidden !== false) patch.is_hidden = false
+      if (c.icon !== target.icon) patch.icon = target.icon
+      // 已存在的旧分类（含刚重置过的）补齐 CDN 图标，不用再点一次重置按钮
+      if (c.icon_type !== 'image') patch.icon_type = 'image'
+      if (c.icon_url !== target.icon_url) patch.icon_url = target.icon_url
+      if (c.sort_order !== target.sort_order) patch.sort_order = target.sort_order
+    } else if (c.is_hidden !== true) {
+      patch.is_hidden = true
+    }
+    if (Object.keys(patch).length === 0) continue
+    try {
+      await getDb().collection('categories').doc(c._id).update(patch)
+    } catch (e) {
+      console.warn('[initUser] converge preset categories failed', c._id, e)
     }
   }
 

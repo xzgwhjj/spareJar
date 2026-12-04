@@ -1,10 +1,21 @@
 <template>
-  <view class="topbar" :style="topbarStyle" data-cmp="TopBar">
+  <view
+    class="topbar"
+    :class="{ 'is-scrolled': scrolled }"
+    :style="topbarStyle"
+    data-cmp="TopBar"
+  >
     <view class="topbar-left">
       <view class="topbar-greeting">
-        <!-- 待：替换成小狗版天气图，根据天气情况显示不同图标 -->
-        <image :src="greetingIconUrl" class="greeting-icon"></image>
         <text class="greeting-text">第{{ currentStreak }}天</text>
+        <view class="avatar-btn" :class="{ guest: isGuest }" @tap="onAvatarClick">
+          <image
+            :src="avatarUrl"
+            class="avatar-icon"
+            mode="aspectFit"
+            @error="onAvatarError"
+          ></image>
+        </view>
       </view>
       <view class="topbar-date">
         <view class="date-bar" />
@@ -12,31 +23,50 @@
         <text class="weekday-text">{{ weekdayText }}</text>
       </view>
     </view>
-
-    <view class="topbar-right">
-      <view class="avatar-btn" :class="{ guest: isGuest }" @tap="onAvatarClick">
-        <!-- 待：替换成小狗版头像图标，根据是否登录显示不同图标 -->
-        <image
-          :src="cdn('/app_static/images/icon_avatar.png')"
-          class="avatar-icon"
-          mode="aspectFit"
-        >
-        </image>
-      </view>
-    </view>
   </view>
 </template>
 
 <script setup>
 import { useUserStore } from "@/stores/user.js";
-import { cdn } from "@/utils/cdn.js";
-import { onMounted, ref, computed } from "vue";
+import { cdn, createCloudImageResolver } from "@/utils/cdn.js";
+import { onMounted, ref, computed, watch, nextTick, getCurrentInstance } from "vue";
 import { todayDateKey, parseDateKey } from "@/utils/date.js";
-import { fetchWeatherIcon, weatherIconUrl } from "@/utils/weather.js";
 
-defineEmits(["refresh"]);
+const emit = defineEmits(["refresh", "height-change"]);
+defineProps({
+  // 页面已滚动：仅此时浮出玻璃下沿的色散亮边，静止时保持干净不分层
+  scrolled: { type: Boolean, default: false },
+});
 
-const { isLoggedIn, isGuest, currentStreak } = useUserStore();
+const { state, isLoggedIn, isGuest, currentStreak } = useUserStore();
+
+// 头像：直接读数据库 users.avatar_url；空值 / cloud:// 未解析 / 加载失败均固定回退这张
+const DEFAULT_AVATAR = cdn("/app_static/images/icon_goal_flat.png");
+const cloud = createCloudImageResolver();
+const avatarFailed = ref(false);
+
+const avatarUrl = computed(() => {
+  if (avatarFailed.value) return DEFAULT_AVATAR;
+  const raw = state.user && state.user.avatar_url;
+  if (!raw) return DEFAULT_AVATAR;
+  const src = String(raw);
+  // 新用户注册时写入的是完整 CDN URL；用户自行上传后为 cloud:// fileID
+  const url = src.startsWith("/") ? cdn(src) : cloud.display(src);
+  return url || DEFAULT_AVATAR;
+});
+
+watch(
+  () => state.user && state.user.avatar_url,
+  (raw) => {
+    avatarFailed.value = false;
+    if (raw && String(raw).startsWith("cloud://")) cloud.resolve([raw]);
+  },
+  { immediate: true }
+);
+
+function onAvatarError() {
+  avatarFailed.value = true;
+}
 
 const WEEKDAYS = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"];
 const dateText = computed(() => {
@@ -48,56 +78,44 @@ const weekdayText = computed(() => {
   return WEEKDAYS[d.getDay()];
 });
 
-function resolveTopPadding() {
+// 不锁死 height：内部有两行内容（天数/头像、日期/星期），
+// 固定高度会让第二行溢出到盒子外，导致背景只盖住第一行。
+// 改为 padding-bottom 撑开，让整块液态玻璃包住全部内容。
+function resolveTopStyle() {
+  let statusBar = 20;
+  let navBarH = 44;
+  let capsuleH = 32;
   try {
+    const sys = uni.getSystemInfoSync();
+    statusBar = sys.statusBarHeight || statusBar;
     const menuButton = uni.getMenuButtonBoundingClientRect();
-    if (menuButton?.bottom > 0) {
-      const gap = uni.upx2px(16);
-      return `${menuButton.bottom + gap}px`;
+    if (menuButton && menuButton.height > 0) {
+      navBarH = (menuButton.top - statusBar) * 2 + menuButton.height;
+      capsuleH = menuButton.height;
     }
   } catch (_) {}
-
-  const { statusBarHeight = 0 } = uni.getSystemInfoSync();
-  return `${statusBarHeight + uni.upx2px(88)}px`;
+  const topGap = Math.max(0, (navBarH - capsuleH) / 2);
+  return {
+    paddingTop: `${statusBar + topGap}px`,
+    // 玻璃下沿只留很窄的缓冲：过大就会与首屏内容拉开一段空白
+    paddingBottom: `4px`,
+  };
 }
 
-const topbarStyle = ref({ paddingTop: resolveTopPadding() });
-
-const weatherIcon = ref("icon_sunny");
-const greetingIconUrl = computed(() => weatherIconUrl(weatherIcon.value));
-
-// 未登录/已登录通用：每次进入都申请位置 → 查天气 → 刷新图标
-const WEATHER_CACHE_KEY = "sj_weather_cache";
-// 每次进入都重新获取并刷新天气；缓存仅用于进入瞬间的即时显示，避免空白闪烁
-function loadWeather() {
-  const cached = uni.getStorageSync(WEATHER_CACHE_KEY);
-  if (cached && cached.icon) {
-    weatherIcon.value = cached.icon; // 先显示上次结果，拿到新数据再覆盖
-  }
-  console.log("[weather] 开始获取定位（每次进入刷新）…");
-  uni.getLocation({
-    type: "gcj02",
-    success: async (res) => {
-      console.log("[weather] getLocation 成功:", JSON.stringify(res));
-      try {
-        const icon = await fetchWeatherIcon(res.latitude, res.longitude);
-        weatherIcon.value = icon;
-        uni.setStorageSync(WEATHER_CACHE_KEY, { icon, ts: Date.now() });
-        console.log("[weather] 已更新天气图标:", icon);
-      } catch (_e) {
-        console.log("[weather] 天气接口失败，保留当前图标", _e);
-      }
-    },
-    fail: (err) => {
-      console.log("[weather] getLocation 失败（可能拒绝授权）：", JSON.stringify(err));
-      // 定位失败：保留进入时显示的图标（缓存或默认），不再随机
-    },
-  });
-}
+const topbarStyle = ref(resolveTopStyle());
+const instance = getCurrentInstance();
 
 onMounted(() => {
-  topbarStyle.value = { paddingTop: resolveTopPadding() };
-  loadWeather();
+  topbarStyle.value = resolveTopStyle();
+  // 测量顶栏真实高度（px）交给首页，用于精确计算内容区 padding-top
+  nextTick(() => {
+    const q = uni.createSelectorQuery().in(instance);
+    q.select(".topbar")
+      .boundingClientRect((rect) => {
+        if (rect && rect.height) emit("height-change", rect.height);
+      })
+      .exec();
+  });
 });
 
 function onAvatarClick() {
@@ -114,12 +132,77 @@ function onAvatarClick() {
   position: relative;
   z-index: 10;
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
-  padding: 0 36rpx 20rpx;
+  padding: 0 var(--nav-padding, 36rpx);
+  /* 主体不设任何背景 / 滤镜：玻璃全交给 ::before 独立层。
+     若直接画在元素上，backdrop-filter 与亮边会在元素矩形底界突变，
+     白底上就显成一道「分层」横线 */
+}
+
+/* 液态玻璃层：近全透底 + 极低散射（tabbar 同款），
+   底部用 mask 柔和渐隐到全透，让滤镜边界、背景、抛光棱一起融化进内容，
+   静止和滑动都不留下沿硬线；文字在 .topbar-left 独立层，不受 mask 影响 */
+.topbar::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background-color: transparent;
+  background-image: radial-gradient(
+      circle at 8% 20%,
+      rgba(255, 255, 255, 0.42),
+      transparent 34%
+    ),
+    radial-gradient(circle at 92% 8%, rgba(116, 208, 255, 0.18), transparent 46%),
+    linear-gradient(180deg, rgba(237, 247, 255, 0.14), rgba(255, 255, 255, 0) 100%);
+  backdrop-filter: blur(2rpx) saturate(170%) contrast(1.06) brightness(1.02);
+  -webkit-backdrop-filter: blur(2rpx) saturate(170%) contrast(1.06) brightness(1.02);
+  /* 只留顶/左/右抛光棱，不放整圈亮边（整圈会在底边成线） */
+  box-shadow: inset 0 2rpx 3rpx rgba(255, 255, 255, 0.55),
+    inset 3rpx 0 6rpx rgba(125, 211, 252, 0.14),
+    inset -3rpx 0 6rpx rgba(186, 230, 253, 0.12),
+    inset 0 10rpx 18rpx -10rpx rgba(255, 255, 255, 0.26);
+  /* 底部 32% 渐隐：玻璃下沿无可见边界 */
+  -webkit-mask-image: linear-gradient(
+    180deg,
+    #000 0%,
+    #000 68%,
+    rgba(0, 0, 0, 0) 100%
+  );
+  mask-image: linear-gradient(180deg, #000 0%, #000 68%, rgba(0, 0, 0, 0) 100%);
+}
+
+/* 玻璃下沿色散亮边：静止时隐藏（避免白底上出现分层线），
+   页面开始滚动、有内容经过时才柔和淡入，作为液态玻璃的折射高光 */
+.topbar::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2rpx;
+  z-index: 1;
+  pointer-events: none;
+  background: linear-gradient(
+    105deg,
+    rgba(255, 150, 90, 0.35),
+    rgba(255, 255, 255, 0) 26%,
+    rgba(90, 180, 255, 0.4) 50%,
+    rgba(255, 255, 255, 0) 74%,
+    rgba(255, 150, 90, 0.35)
+  );
+  opacity: 0;
+  transition: opacity 0.25s ease;
+}
+.topbar.is-scrolled::after {
+  opacity: 1;
 }
 
 .topbar-left {
+  position: relative;
+  z-index: 1;
   min-width: 0;
 }
 
@@ -167,12 +250,6 @@ function onAvatarClick() {
   font-weight: 400;
 }
 
-.topbar-right {
-  display: flex;
-  align-items: center;
-  gap: 16rpx;
-}
-
 .refresh-btn {
   width: 60rpx;
   height: 60rpx;
@@ -184,21 +261,21 @@ function onAvatarClick() {
 }
 
 .avatar-btn {
-  width: 76rpx;
-  height: 76rpx;
+  width: 56rpx;
+  height: 56rpx;
   border-radius: 50%;
   overflow: hidden;
-  border: 3rpx solid rgba(37, 204, 93, 0.4);
+  border: 3rpx solid rgba(34, 169, 240, 0.4);
   /* background: linear-gradient(135deg, var(--g3), var(--g4)); */
   display: flex;
   align-items: center;
   justify-content: center;
-  box-shadow: 0 4rpx 20rpx rgba(37, 204, 93, 0.2);
+  box-shadow: 0 4rpx 20rpx rgba(34, 169, 240, 0.2);
 }
 
 .avatar-icon {
-  width: 50rpx;
-  height: 30rpx;
+  width: 35rpx;
+  height: 35rpx;
 }
 
 .avatar-btn.guest {

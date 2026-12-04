@@ -27,7 +27,7 @@
         class="cat-row"
         :class="{ hidden: cat.is_hidden }"
       >
-        <image v-if="cat.icon_type === 'image' && cat.icon_url" class="cat-icon-img" :src="cloud.display(cat.icon_url)" mode="aspectFill" />
+        <image v-if="cat.icon_type === 'image' && cat.icon_url" class="cat-icon-img" :src="iconDisplay(cat.icon_url)" mode="aspectFill" />
         <text v-else class="cat-icon">{{ cat.icon }}</text>
         <view class="cat-info">
           <text class="cat-name">{{ cat.name }}</text>
@@ -92,7 +92,7 @@
             <image
               v-if="form.icon_type === 'image' && form.icon_url"
               class="upload-prev"
-              :src="cloud.display(form.icon_url)"
+              :src="iconDisplay(form.icon_url)"
               mode="aspectFill"
             />
             <text v-else class="upload-plus">＋</text>
@@ -151,7 +151,7 @@
               :class="{ active: mergeTargetId === t._id }"
               @click="mergeTargetId = t._id"
             >
-              <image v-if="t.icon_type === 'image' && t.icon_url" class="merge-icon-img" :src="cloud.display(t.icon_url)" mode="aspectFill" />
+              <image v-if="t.icon_type === 'image' && t.icon_url" class="merge-icon-img" :src="iconDisplay(t.icon_url)" mode="aspectFill" />
               <text v-else class="merge-icon">{{ t.icon }}</text>
               <text class="merge-name">{{ t.name }}</text>
               <text v-if="mergeTargetId === t._id" class="merge-check">✓</text>
@@ -179,12 +179,16 @@ import {
   deleteCategory,
   reorderCategories
 } from '@/api/sparejar.js'
-import { createCloudImageResolver } from '@/utils/cdn.js'
+import { createCloudImageResolver, resolveCover } from '@/utils/cdn.js'
 import PageHeader from '@/components/PageHeader.vue'
 
 const userStore = useUserStore()
 // cloud:// 需解析成临时 URL 才能被 <image> 渲染；onShow 重新解析以撑过切后台过期
 const cloud = createCloudImageResolver()
+// /app_static/... 相对路径先拼 CDN 域名，cloud:// 再换临时链，完整 URL 原样返回
+function iconDisplay(v) {
+  return cloud.display(resolveCover(v))
+}
 function resolveIcons() {
   const ids = [form.value.icon_url, ...(cats.value || []).map((c) => c.icon_url)].filter(Boolean)
   cloud.resolve(ids)

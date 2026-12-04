@@ -13,18 +13,20 @@
  *  g5    = malachite-700 #25cc5d  （品牌主色）
  */
 
-/* 品牌绿阶（malachite 色阶） */
-$sj-g0: #f5fff7 !default;   // malachite-50
-$sj-g1: #f1fff3 !default;   // malachite-100
-$sj-g2: #ebfded !default;   // malachite-200
-$sj-g2-0: #e5f9e7 !default; // malachite-300（过渡档）
-$sj-g2-1: #c6fbce !default; // malachite-400（过渡档）
-$sj-g3: #acf5b7 !default;   // malachite-500
-$sj-g4: #8ae99b !default;   // malachite-600
-$sj-g5: #25cc5d !default;   // malachite-700（品牌主色）
-$sj-g6: #29c35a !default;   // malachite-800（深一档，用于深色态/强调）
-$sj-g7: #0e923f !default;   // malachite-900（更深，深色模式/正文深绿）
-$sj-g8: #00580c !default;   // malachite-950（最深，深色模式背景）
+/* 品牌天空清透蓝阶（与 uni.scss 同步 · 主蓝 #22A9F0，冷白浅阶、无深靛蓝） */
+$sj-g0: #F7FCFF !default;   // 最浅背景，接近白但带冷蓝
+$sj-g1: #EDF7FF !default;   // 卡片、弹窗底色，明亮清透
+$sj-g2: #D6F0FF !default;   // 浅分割线、玻璃描边
+$sj-g2-0: #BAE6FF !default; // 输入框底色、弱悬浮态
+$sj-g2-1: #7DD3FC !default; // 品牌基准色，装饰/渐变/次级边框
+$sj-g3: #74D0FF !default;   // 中等强调、次要按钮底色
+$sj-g4: #45BEFF !default;   // 主按钮悬浮态 hover
+$sj-g5: #22A9F0 !default;   // 主操作按钮色（清透亮青蓝）
+$sj-g6: #1C90D6 !default;   // 主按钮按下态 active（仍亮，不再发暗）
+$sj-g7: #1878B8 !default;   // 深色链接、强强调文字
+$sj-g8: #12639B !default;   // 最深品牌色（亮青蓝系，不再压近黑）
+$sj-g9: #75B8FA !default;   // 辅助亮蓝（与 uni.scss 同步；_mixins.scss 的 --g9 需要此变量）
+$sj-g10: #5297EB !default;  // 自定义亮蓝（与 uni.scss 同步）
 
 /* 品牌紫阶（purple 色阶 · 与 malachite 同结构，用于次级主题/渐变） */
 $sj-pu0: #faf7ff !default;  // purple-50
@@ -52,11 +54,11 @@ $sj-y6: #d97706 !default;   // amber-800
 $sj-y7: #b45309 !default;   // amber-900
 $sj-y8: #78350f !default;   // amber-950
 
-/* 文字 */
-$sj-ink: #0f1c14 !default;
-$sj-ink2: #3a5244 !default;
-$sj-ink3: #6b8c7a !default;
-$sj-ink4: #9bb8a8 !default;
+/* 文字（冷蓝灰调，与 uni.scss 同步） */
+$sj-ink: #101c26 !default;
+$sj-ink2: #36475a !default;
+$sj-ink3: #64788c !default;
+$sj-ink4: #8da3b8 !default;
 
 /* 语义色 */
 $sj-red: #ff6b6b !default;
@@ -64,16 +66,16 @@ $sj-red-bg: rgba(255, 107, 107, 0.1) !default;
 $sj-amber: #f59e0b !default;
 $sj-amber-bg: rgba(245, 158, 11, 0.1) !default;
 
-/* 极光 / 背景辅助色 */
-$sj-aurora-top: #c6fbce !default;   // malachite-400
-$sj-aurora-halo: #acf5b7 !default;  // malachite-500
-$sj-blob-light: #8ae99b !default;   // malachite-600
+/* 极光 / 背景辅助色（与天空清透蓝阶同步） */
+$sj-aurora-top: #7DD3FC !default;   // g2-1 蓝
+$sj-aurora-halo: #74D0FF !default;  // g3 蓝
+$sj-blob-light: #45BEFF !default;   // g4 蓝
 
 /* 品牌主色（用于 rgba($sj-brand, 0.x)） */
 $sj-brand: $sj-g5 !default;
 
 /* 品牌 RGB 字符串（仅用于 CSS 变量 --brand-rgb，勿用于 Sass rgba()） */
-$sj-brand-rgb: 37, 204, 93 !default;
+$sj-brand-rgb: 34, 169, 240 !default;
 
 /* 字体与圆角 */
 $sj-font-family: 'Inter', -apple-system, 'PingFang SC', 'Helvetica Neue', sans-serif !default;

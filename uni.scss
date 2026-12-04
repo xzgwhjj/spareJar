@@ -75,23 +75,133 @@ $uni-font-size-subtitle:26px;
 $uni-color-paragraph: #3F536E; // 文章段落颜色
 $uni-font-size-paragraph:15px;
 /* ========== 余钱罐主题（与 styles/theme/_palette-default.scss 保持同步 · Kigen malachite 色阶）========== */
-$sj-g0: #f5fff7 !default;   // malachite-50
-$sj-g1: #f1fff3 !default;   // malachite-100
-$sj-g2: #ebfded !default;   // malachite-200
-$sj-g2-0: #e5f9e7 !default; // malachite-300
-$sj-g2-1: #c6fbce !default; // malachite-400
-$sj-g3: #acf5b7 !default;   // malachite-500
-$sj-g4: #8ae99b !default;   // malachite-600
-$sj-g5: #25cc5d !default;   // malachite-700（品牌主色）
-$sj-g6: #29c35a !default;   // malachite-800
-$sj-g7: #0e923f !default;   // malachite-900
-$sj-g8: #00580c !default;   // malachite-950
+// $sj-g0: #f5fff7 !default;   // malachite-50
+// $sj-g1: #f1fff3 !default;   // malachite-100
+// $sj-g2: #ebfded !default;   // malachite-200
+// $sj-g2-0: #e5f9e7 !default; // malachite-300
+// $sj-g2-1: #c6fbce !default; // malachite-400
+// $sj-g3: #acf5b7 !default;   // malachite-500
+// $sj-g4: #8ae99b !default;   // malachite-600
+// $sj-g5: #25cc5d !default;   // malachite-700（品牌主色）
+// $sj-g6: #29c35a !default;   // malachite-800
+// $sj-g7: #0e923f !default;   // malachite-900
+// $sj-g8: #00580c !default;   // malachite-950
+
+
+// 主色系：浅冰蓝玻璃感（对应原 malachite 绿色阶）
+// $sj-g0: #F7FAFF !default;   // 最浅背景
+// $sj-g1: #F1F6FF !default;   // 卡片、弹窗底
+// $sj-g2: #E8F0FF !default;   // 浅描边、分割线
+// $sj-g2-0: #DCE8FF !default; // 输入框、弱悬浮
+// $sj-g2-1: #B9D0F5 !default; // 次要按钮、轨道
+// $sj-g3: #8FB3E6 !default;   // 中等强调
+// $sj-g4: #6B95D8 !default;   // 主色悬浮
+// $sj-g5: #4A7ACC !default;   // 品牌主色，偏冰蓝
+// $sj-g6: #3B67B3 !default;   // 主色按下
+// $sj-g7: #2A4E8C !default;   // 深色强调
+// $sj-g8: #1A3566 !default;   // 最深品牌色
+
+// // 文字中性色：偏冷蓝灰，不加入明显紫调
+// $sj-ink: #121A2B !default;      // 最深正文
+// $sj-ink-deep: #1C2540 !default; // 深标题
+// $sj-ink2: #36455F !default;     // 次级正文
+// $sj-ink3: #647492 !default;     // 辅助文字
+// $sj-ink4: #96A4BE !default;     // 占位符、禁用态
+// 天空清透蓝：g0-g5 更淡更亮，g5 后加深保证对比
+// $sj-g0: #F7FCFF !default;   // 极浅背景，接近白但带冷蓝
+// $sj-g1: #EDF7FF !default;   // 卡片底色，更明亮
+// $sj-g2: #D6F0FF !default;   // 浅描边、玻璃边框
+// $sj-g2-0: #BCE8FF !default; // 输入框、悬浮态
+// $sj-g2-1: #96DBFF !default; // 次要按钮、轨道
+// $sj-g3: #65C9FF !default;   // 中等强调
+// $sj-g4: #39B4F5 !default;   // 主色 hover
+// $sj-g5: #1FA0E6 !default;   // 品牌主色，主按钮
+// $sj-g6: #1784C7 !default;   // 按下态
+// $sj-g7: #0F6499 !default;   // 深色强调
+// $sj-g8: #084366 !default;   // 最深色
+
+// // 文字色
+// $sj-ink: #101C26 !default;
+// $sj-ink-deep: #1A2736 !default;
+// $sj-ink2: #36475A !default;
+// $sj-ink3: #64788C !default;
+// $sj-ink4: #96A8BD !default;
+
+// 主色系：海盐金桔 · 晴蓝（主色 #5297EB，深端融入静海流光靛蓝 #2B3399）
+// $sj-g0: #FDF6E9 !default;   // 页面大背景，海盐椰奶奶油白
+// $sj-g1: #FFFDF6 !default;   // 卡片、弹窗底色
+// $sj-g2: #E7EAF2 !default;   // 浅分割线、玻璃描边
+// $sj-g2-0: #D6E2F5 !default; // 输入框底色、弱悬浮态
+// $sj-g2-1: #B8D4F7 !default; // 品牌基准色，装饰/渐变/次级边框
+// $sj-g3: #85B4F2 !default;   // 中等强调、次要按钮底色
+// $sj-g4: #6BA6EE !default;   // 主按钮悬浮态 hover
+// $sj-g5: #5297EB !default;   // 主操作按钮色（海盐金桔主蓝）
+// $sj-g6: #3E7FD9 !default;   // 主按钮按下态 active
+// $sj-g7: #2F55C0 !default;   // 深色链接、强强调文字
+// $sj-g8: #2B3399 !default;   // 最深品牌色（静海流光靛蓝）
+
+
+$sj-g0: #FDF6E9 !default;   // 页面大背景，海盐椰奶奶油白
+$sj-g1: #e4f5fd !default;   // 卡片、弹窗底色
+$sj-g2: #d9f5ff !default;   // 浅分割线、玻璃描边
+$sj-g2-0: #d6edfb !default; // 输入框底色、弱悬浮态
+$sj-g2-1: #B8E4FF !default; // 品牌基准色，装饰/渐变/次级边框
+$sj-g3: #9fdbfd !default;   // 中等强调、次要按钮底色
+$sj-g4: #94d5fd !default;   // 主按钮悬浮态 hover
+$sj-g5: #69befe !default;   // 主操作按钮色（海盐金桔主蓝）
+$sj-g6: #5bb9f6 !default;   // 主按钮按下态 active
+$sj-g7: #43aef6 !default;   // 深色链接、强强调文字
+$sj-g8: #379ee3 !default;   // 最深品牌色（静海流光靛蓝）b8e4ff
+$sj-g9: #75B8FA !default;   // 辅助亮蓝
+$sj-g10: #5297EB !default;  // 自定义亮蓝
+
+// 文字中性色：蓝灰调，带一点奶油暖
+$sj-ink: #1C2436 !default;      // 最深正文、标题
+$sj-ink-deep: #242E48 !default; // 强强调标题
+$sj-ink2: #3D4C6E !default;     // 次级正文
+$sj-ink3: #7183A3 !default;     // 辅助说明、次要文字
+$sj-ink4: #9FADC8 !default;     // 占位符、禁用态文字
+
+
+// 成功：柔薄荷绿，不抢主色风头
+$success-bg: #E8FBF1 !default;
+$success-border: #BFF0D4 !default;
+$success-main: #34C77B !default;
+$success-text: #0F7A45 !default;
+
+// 警告：柔暖橙，温和不刺眼
+$warning-bg: #FFF4E5 !default;
+$warning-border: #FFDDB0 !default;
+$warning-main: #FF9F43 !default;
+$warning-text: #9A5A10 !default;
+
+// 错误：柔豆沙红，避免刺眼
+$error-bg: #FFECEC !default;
+$error-border: #FFC4C4 !default;
+$error-main: #F56565 !default;
+$error-text: #A31D1D !default;
+
+// 信息：和主色系同源，风格统一
+$info-bg: #E8F1FF !default;
+$info-border: #B8D4F7 !default;
+$info-main: #5297EB !default;
+$info-text: #2F55C0 !default;
+
+
+
+
+
+
+
+
+
+
 $sj-pu0: #faf7ff !default;  // purple-50
 $sj-pu1: #f4eeff !default;  // purple-100
 $sj-pu2: #ede4ff !default;  // purple-200
-$sj-pu2-0: #e0d2ff !default; // purple-300
-$sj-pu2-1: #cbb6ff !default; // purple-400
-$sj-pu3: #b794f6 !default;  // purple-500
+$sj-pu2-0: #E6D9F2 !default; // purple-300（暮霞之紫淡紫）
+$sj-pu2-1: #DED4FF !default; // purple-400
+$sj-pu3: #9488D2 !default;  // purple-500
 $sj-pu4: #9a78f0 !default;  // purple-600
 $sj-pu5: #7c6cf8 !default;  // purple-700（主色，沿用 $sj-purple）
 $sj-pu6: #6a55e6 !default;  // purple-800
@@ -102,7 +212,7 @@ $sj-y1: #fffae0 !default;   // amber-100
 $sj-y2: #fff4cc !default;   // amber-200
 $sj-y2-0: #ffecaa !default;  // amber-300（过渡档）
 $sj-y2-1: #ffe08a !default;  // amber-400（过渡档）
-$sj-y3: #fcd34d !default;   // amber-500
+$sj-y3: #F5C350 !default;   // amber-500（海盐金桔金）
 $sj-y4: #fbbf24 !default;   // amber-600
 $sj-y5: #f59e0b !default;   // amber-700（主色，沿用 $sj-amber）
 $sj-y6: #d97706 !default;   // amber-800
@@ -125,19 +235,19 @@ $sj-b-glow: #0369a1 !default;
 $sj-p0: #fff2f6 !default;   // pink-50
 $sj-p1: #ffeaf3 !default;   // pink-100
 $sj-p2: #ffe1ee !default;   // pink-200
-$sj-p2-0: #ffd6e7 !default; // pink-300
-$sj-p2-1: #ffc4dd !default; // pink-400
+$sj-p2-0: #FFD5EA !default; // pink-300
+$sj-p2-1: #FFCAE3 !default; // pink-400（天空布丁樱粉）
 $sj-p3: #ffb0d2 !default;   // pink-500
 $sj-p4: #ff97c4 !default;   // pink-600
 $sj-p5: #ff5c8a !default;   // pink-700（爱心主色，对应 malachite-700）
 $sj-p6: #f1497c !default;   // pink-800
 $sj-p7: #d62461 !default;   // pink-900
 $sj-p8: #a81247 !default;   // pink-950
-$sj-ink: #0f1c14 !default;
-$sj-ink-deep: #1a2820 !default;
-$sj-ink2: #3a5244 !default;
-$sj-ink3: #6b8c7a !default;
-$sj-ink4: #9bb8a8 !default;
+// $sj-ink: #0f1c14 !default;
+// $sj-ink-deep: #1a2820 !default;
+// $sj-ink2: #3a5244 !default;
+// $sj-ink3: #6b8c7a !default;
+// $sj-ink4: #9bb8a8 !default;
 $sj-red: #ff6b6b !default;
 $sj-red-bg: rgba(255, 107, 107, 0.1) !default;
 // 红色渐淡色板（r0 最浅≈白 → r8 最深=原色），与 p0~p8 浅→深命名对齐
@@ -155,18 +265,18 @@ $sj-red-bg: rgba(255, 107, 107, 0.1) !default;
 $sj-red-bg-2: rgba(255, 107, 107, 0.18) !default;
 $sj-red-bg-3: rgba(255, 107, 107, 0.28) !default;
 $sj-amber: #f59e0b !default;
-$sj-amber2: #fcd34d !default;
+$sj-amber2: #f5c350 !default; // 海盐金桔金
 $sj-amber-bg: rgba(245, 158, 11, 0.1) !default;
-$sj-blue: #93c5fd !default;
+$sj-blue: #85B4F2 !default;
 $sj-purple: #7c6cf8 !default;            // 月结余/紫色
 $sj-purple-bg: rgba(124, 108, 248, 0.1) !default;
-$sj-glow: #25cc5d !default;               // 卡片右下角绿色光晕（= malachite-700）
+$sj-glow: #5297EB !default;               // 卡片右下角主题色光晕
 $sj-white-75: rgba(255, 255, 255, 0.75) !default;
-$sj-aurora-top: #c6fbce !default;        // malachite-400
-$sj-aurora-halo: #acf5b7 !default;       // malachite-500
-$sj-blob-light: #8ae99b !default;        // malachite-600
+$sj-aurora-top: #B8D4F7 !default;        // g2-1 海盐蓝
+$sj-aurora-halo: #85B4F2 !default;       // g3 海盐蓝
+$sj-blob-light: #6BA6EE !default;        // g4 海盐蓝
 $sj-brand: $sj-g5 !default;
-$sj-brand-rgb: 37, 204, 93 !default;
+$sj-brand-rgb: 82, 151, 235 !default;
 $sj-font-family: 'Inter', -apple-system, 'PingFang SC', 'Helvetica Neue', sans-serif !default;
 $sj-radius-xl: 40rpx !default;
 $sj-radius-lg: 32rpx !default;
@@ -187,6 +297,8 @@ $sj-shadow-light: 0 2rpx 12rpx 0 rgba(0, 0, 0, 0.1) !default; // 通用浅色阴
   --g6: #{$sj-g6};
   --g7: #{$sj-g7};
   --g8: #{$sj-g8};
+  --g9: #{$sj-g9};
+  --g10: #{$sj-g10};
   --b0: #{$sj-b0};
   --b1: #{$sj-b1};
   --b2: #{$sj-b2};
@@ -263,6 +375,24 @@ $sj-shadow-light: 0 2rpx 12rpx 0 rgba(0, 0, 0, 0.1) !default; // 通用浅色阴
   --glow: #{$sj-glow};
   --white-75: #{$sj-white-75};
   --shadow-light: #{$sj-shadow-light};
+
+  /* 语义状态色：成功 / 警告 / 错误 / 信息 */
+  --success-bg: #{$success-bg};
+  --success-border: #{$success-border};
+  --success-main: #{$success-main};
+  --success-text: #{$success-text};
+  --warning-bg: #{$warning-bg};
+  --warning-border: #{$warning-border};
+  --warning-main: #{$warning-main};
+  --warning-text: #{$warning-text};
+  --error-bg: #{$error-bg};
+  --error-border: #{$error-border};
+  --error-main: #{$error-main};
+  --error-text: #{$error-text};
+  --info-bg: #{$info-bg};
+  --info-border: #{$info-border};
+  --info-main: #{$info-main};
+  --info-text: #{$info-text};
 }
 @mixin sj-brand-gradient($deg: 135deg) {
   background: linear-gradient($deg, $sj-g4, $sj-g5);

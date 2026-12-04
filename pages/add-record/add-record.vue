@@ -142,7 +142,11 @@
             <text class="gm-pop-close" @click="closeHotspot">×</text>
           </view>
           <view v-if="selectedCategory" class="gm-cat-current">
-            <image class="gm-cat-icon" :src="selectedCategory.icon" mode="aspectFit" />
+            <image
+              class="gm-cat-icon"
+              :src="cloud.display(resolveCover(selectedCategory.icon_url || selectedCategory.icon))"
+              mode="aspectFit"
+            />
             <text class="gm-cat-name">{{ selectedCategory.name }}</text>
           </view>
           <view v-else class="gm-cat-empty">未选择分类</view>
@@ -286,7 +290,7 @@
             <image
               v-else
               class="pill-avatar"
-              :src="cdn('/app_static/images/icon_avatar.png')"
+              :src="cdn('/app_static/images/icon_goal_flat.png')"
               mode="aspectFit"
             />
             <text class="pill-text">{{ memberPillLabel }}</text>
@@ -449,7 +453,7 @@
             <image
               v-else
               class="sheet-item-icon"
-              :src="cdn('/app_static/images/icon_avatar.png')"
+              :src="cdn('/app_static/images/icon_goal_flat.png')"
               mode="aspectFit"
             />
             <text class="sheet-item-name"
@@ -498,7 +502,13 @@
                     closeQuickPopup();
                   "
                 >
-                  <text class="cat-emoji">{{ c.icon }}</text>
+                  <image
+                    v-if="c.icon_type === 'image' && c.icon_url"
+                    class="cat-emoji-img"
+                    :src="cloud.display(resolveCover(c.icon_url))"
+                    mode="aspectFit"
+                  />
+                  <text v-else class="cat-emoji">{{ c.icon }}</text>
                   <text class="cat-name">{{ c.name }}</text>
                 </view>
               </view>
@@ -1211,7 +1221,8 @@ function onScanBannerClick(mode) {
   if (mode === "image") {
     chooseImages(); // 直接打开相册/拍照，成功后 draft.imageUrls 有图，下方管理区自动显示
   } else {
-    uni.showToast({ title: "拍照扫描记账（待接入）", icon: "none" });
+    // 拍照扫描记账：跳 OCR 识别页（识别完成经 ocrPrefill 回填本页表单后 switchTab 回来）
+    uni.navigateTo({ url: "/pages/ocr/ocr" });
   }
 }
 // 自己（默认选中，头像+昵称，可切换其他成员）
@@ -2096,6 +2107,8 @@ async function loadCategories() {
       type: c.type,
       name: c.name,
       icon: c.icon,
+      icon_type: c.icon_type,
+      icon_url: c.icon_url,
     }));
   } catch (err) {
     console.error("[add-record] load categories failed", err);
@@ -2140,6 +2153,7 @@ onMounted(async () => {
   const editId = cur && cur.options ? cur.options.id : "";
   const mealIdOpt = cur && cur.options ? cur.options.mealId : "";
   const ledgerIdOpt = cur && cur.options ? cur.options.ledger_id : "";
+  const categoryOpt = cur && cur.options ? cur.options.category : "";
   await Promise.all([
     loadCategories(),
     loadLedgers(),
@@ -2154,6 +2168,13 @@ onMounted(async () => {
   } else if (mealIdOpt) {
     await loadMealForEdit(mealIdOpt);
   } else {
+    // 从首页健康卡「记一笔餐饮」进入：预选餐饮分类 + 进入餐次模式 + 打开餐次弹窗
+    if (categoryOpt === "food" && foodCatId.value) {
+      draft.type = "expense";
+      draft.categoryId = foodCatId.value;
+      mealEntered.value = true;
+      quickPopup.value = "meal";
+    }
     // 阶段 9：OCR 识别失败兜底手动记账，带入已上传图片与识别字段
     const prefill = consumeOcrPrefill();
     if (prefill.imageUrl) {
@@ -3638,6 +3659,11 @@ onUnload(() => {
 
   .cat-emoji {
     font-size: 32rpx;
+  }
+
+  .cat-emoji-img {
+    width: 32rpx;
+    height: 32rpx;
   }
 
   .empty-hint {

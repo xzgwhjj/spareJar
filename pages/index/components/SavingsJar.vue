@@ -286,7 +286,7 @@ onUnmounted(() => {
 <style scoped>
 .savings-jar {
   width: 540rpx;
-  filter: drop-shadow(0 36rpx 80rpx rgba(37, 204, 93, 0.2))
+  filter: drop-shadow(0 36rpx 80rpx rgba(34, 169, 240, 0.2))
     drop-shadow(0 8rpx 20rpx rgba(0, 0, 0, 0.07));
 }
 

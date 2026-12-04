@@ -3,18 +3,6 @@
     <!-- 微信隐私协议弹窗（全局覆盖） -->
     <PrivacyPopup />
     <view class="index-page" data-cmp="Index">
-      <!-- 极光背景 -->
-      <view class="aurora-bg-wrap">
-        <view class="aurora-bg-base" />
-        <view class="aurora-top-halo" />
-        <view class="aurora-band-1" />
-        <view class="aurora-band-2" />
-        <view class="blob-top-l" />
-        <view class="blob-top-r" />
-        <view class="blob-mid" />
-        <view class="blob-bot" />
-      </view>
-
       <!-- 刷新指示器 -->
       <view class="refresh-indicator" :class="{ visible: refreshing }">
         <view class="refresh-pill">
@@ -23,13 +11,19 @@
         </view>
       </view>
 
-      <!-- 顶部栏（吸顶固定，滑动时保持原位） -->
+      <!-- 顶部栏：fixed 吸顶。页面级滚动下与内容同渲染树，半透明液态玻璃
+           才能真正透出下方滚过的内容（scroll-view 是独立合成层，fixed/sticky
+           顶栏都混不进它的内容，透出永远无效） -->
       <view class="topbar-sticky">
-        <TopBar @refresh="handleRefresh" />
+        <TopBar
+          :scrolled="pageScrolled"
+          @refresh="handleRefresh"
+          @height-change="onTopbarHeight"
+        />
       </view>
 
-      <!-- 可滚动内容区 -->
-      <scroll-view class="page-scroll" scroll-y enhanced :show-scrollbar="false">
+      <!-- 可滚动内容区：页面级滚动（普通 view，不用 scroll-view） -->
+      <view class="page-scroll" :style="pageScrollStyle">
         <!-- 引导未完成提示条 -->
         <!-- 待：替换一个小狗拿着引导棒的图标 -->
         <view
@@ -50,7 +44,7 @@
         </view>
 
         <!-- Bento：余钱罐主视觉卡 + 心愿进度迷你卡（右格） -->
-        <view class="bento">
+        <view class="bento bento--jar">
           <view class="bento-jar">
             <BudgetGaugeCard :is-over="isOver" :over-kind="overLimitKind" />
           </view>
@@ -65,68 +59,11 @@
           </view>
         </view>
 
-        <!-- 拍照识别记账（CTA）+ 存款池（含总余额）横排（1:2） -->
-        <view class="quick-row">
-          <!-- 拍照识别记账快速入口（阶段 9） -->
-          <view class="quick-cell ocr-quick card-in-1" @click="goOcr">
-            <image
-              :src="cdn('/app_static/images/icon_recognize.png')"
-              class="ocr-quick-icon"
-              mode="aspectFit"
-            ></image>
-            <view class="ocr-quick-info">
-              <text class="ocr-quick-title">拍照识别记账</text>
-              <text class="ocr-quick-sub">小票 / 截图一键入账</text>
-            </view>
-          </view>
-
-          <!-- 存款池（合并总余额） -->
-          <view class="quick-cell savings-pool-band card-in-1">
-            <view class="pool-inner"></view>
-            <view class="glass-mid pool-row">
-              <!-- 待：根据余钱罐和小狗的图，设计一个简版的图标 -->
-              <image
-                :src="cdn('/app_static/images/icon_spare_jar_simple.png')"
-                class="pool-icon"
-                mode="aspectFit"
-              ></image>
-              <view class="pool-info">
-                <text class="pool-label">存款池余额</text>
-                <text class="pool-amount">¥{{ savingsPoolText }}</text>
-                <view class="pool-trend-item" v-if="saveStreak > 0">
-                  <text class="trend-text">连续存款 {{ saveStreak }} 天</text>
-                </view>
-              </view>
-            </view>
-          </view>
-        </view>
-
-        <!-- 健康双轨 -->
-        <HealthDualTrack />
-
-        <!-- 首次记账情境引导（Onboarding 第3步下沉）：从未记过账时引导记第一笔 -->
-        <view
-          v-if="!hasAnyTx"
-          class="first-record-guide card-in-1"
-          @click="goFirstRecord"
-        >
-          <image
-            class="frg-icon"
-            :src="cdn('/app_static/images/icon_tip.png')"
-            mode="aspectFit"
-          />
-          <view class="frg-info">
-            <text class="frg-title">记下第一笔，看看结余怎么攒起来</text>
-            <text class="frg-sub">每天没花完的钱会自动滚存，让存钱看得见</text>
-          </view>
-          <view class="frg-btn">记一笔</view>
-        </view>
-
         <!-- 账单列表 -->
         <BillList />
 
         <view class="page-bottom-gap" />
-      </scroll-view>
+      </view>
     </view>
 
     <TabBar :current="0" />
@@ -141,9 +78,9 @@
 import TabBar from "@/components/tabbar/tabbar.vue";
 import PrivacyPopup from "@/components/PrivacyPopup.vue";
 import { ref, computed, onMounted } from "vue";
+import { onPageScroll } from "@dcloudio/uni-app";
 import BillList from "./components/BillList.vue";
 import BudgetGaugeCard from "./components/BudgetGaugeCard.vue";
-import HealthDualTrack from "./components/HealthDualTrack.vue";
 import SurplusBanner from "./components/SurplusBanner.vue";
 import TopBar from "./components/TopBar.vue";
 import WishMiniCard from "./components/WishMiniCard.vue";
@@ -160,15 +97,11 @@ const {
   leftTodayFen,
   isOverLimit,
   overLimitKind,
-  savingsPoolBalanceFen,
-  saveStreak,
-  loadSaveStreakAction,
   refreshTodayDashboard,
   loadCategories,
   loadWishes,
   loadAssetAccounts,
   loadSurplusPool,
-  loadSavingsPool,
   compensateDailySettlements,
   onboardingDone,
 } = useUserStore();
@@ -179,8 +112,6 @@ const isOver = computed(() => isOverLimit.value);
 const totalBalanceFen = computed(() =>
   state.assetTotals ? state.assetTotals.full || 0 : 0
 );
-const savingsPoolText = computed(() => formatFen(savingsPoolBalanceFen.value || 0));
-
 // 悬浮框总余额显示：直接显示完整金额
 const balanceText = computed(() => formatFen(totalBalanceFen.value));
 
@@ -188,21 +119,20 @@ const goOnboarding = () => {
   uni.navigateTo({ url: "/pages/onboarding/onboarding" });
 };
 
-// 首次记账情境引导（Onboarding 第3步下沉）：从未记过账时，点此直达记账页
-const hasAnyTx = computed(
-  () => ((state.dashboard && state.dashboard.transactions) || []).length > 0
-);
-const goFirstRecord = () => {
-  if (!isLoggedIn.value) {
-    uni.navigateTo({
-      url:
-        "/pages/login/login?redirect=" +
-        encodeURIComponent("/pages/add-record/add-record"),
-    });
-    return;
-  }
-  uni.navigateTo({ url: "/pages/add-record/add-record" });
-};
+// 内容容器顶部间距 = 顶栏真实高度（fixed 不占流，需内容让位）+ 呼吸空间。
+// 页面级滚动下 padding 属于内容流，随页面滚动，内容可滚入顶栏后面透出玻璃。
+const TOP_GAP_PX = 2; // 内容距导航底边的间距，调大则往下
+const pageScrollStyle = ref({ paddingTop: "var(--topbar-h)" });
+function onTopbarHeight(px) {
+  if (!px) return;
+  pageScrollStyle.value = { paddingTop: `${Math.max(0, px + TOP_GAP_PX)}px` };
+}
+
+// 页面已滚动：静止时顶栏底沿保持干净，滚动后才浮出玻璃下沿色散亮边
+const pageScrolled = ref(false);
+onPageScroll((e) => {
+  pageScrolled.value = (e && e.scrollTop > 4) || false;
+});
 
 const refreshing = ref(false);
 const handleRefresh = async () => {
@@ -240,10 +170,8 @@ onMounted(async () => {
         : Promise.resolve(state.dashboard.settlement),
       loadCategories(),
       loadWishes(),
-      loadSaveStreakAction(),
       // 兜底：即便 bootstrap 因个别 loader 失败被中断，首页也确保把限额/余额所需数据补齐
       loadSurplusPool(),
-      loadSavingsPool(),
     ]);
   } catch (err) {
     console.error("[index] 初始化看板失败", err);
@@ -254,52 +182,16 @@ const goSurplusHistory = () => {
   uni.navigateTo({ url: "/pages/surplus-history/surplus-history" });
 };
 
-const goOcr = () => {
-  if (!isLoggedIn.value) {
-    uni.navigateTo({
-      url: "/pages/login/login?redirect=" + encodeURIComponent("/pages/ocr/ocr"),
-    });
-    return;
-  }
-  uni.navigateTo({ url: "/pages/ocr/ocr" });
-};
-
 const onTotalBalancePlaceholder = () => {
   uni.navigateTo({ url: "/pages/asset-mgr/asset-mgr" });
 };
 </script>
 
 <style scoped lang="scss">
-.toast-test {
-  margin: 32rpx 24rpx 8rpx;
-  padding: 24rpx;
-  border-radius: 24rpx;
-  background: var(--glass, rgba(255, 255, 255, 0.7));
-  border: 2rpx solid var(--g2, #e4ece6);
-}
-.toast-test-title {
-  display: block;
-  font-size: 24rpx;
-  color: var(--ink3, #6b8c7a);
-  margin-bottom: 16rpx;
-}
-.toast-test-row {
-  display: flex;
-  gap: 16rpx;
-}
-.toast-test-btn {
-  flex: 1;
-  text-align: center;
-  padding: 18rpx 0;
-  border-radius: 16rpx;
-  background: var(--g5, #25cc5d);
-  color: #fff;
-  font-size: 26rpx;
-  font-weight: 600;
-}
 .index-root {
   position: relative;
   min-height: 100vh;
+  background: #ffffff;
 
   .index-page {
     /* 通过 CSS 自定义属性统一管理间距 / 圆角 / 字体，运行时可被外层主题覆盖 */
@@ -310,10 +202,12 @@ const onTotalBalancePlaceholder = () => {
     --radius-icon: 28rpx;
     --font-family: "Inter", -apple-system, "PingFang SC", "Helvetica Neue", sans-serif;
     /* 渐变所需通道值（与主题 --g2/--g3 同源） */
-    --g2-rgb: 194, 242, 200;
-    --g3-rgb: 137, 229, 156;
-    /* 顶部吸顶栏高度，用于滚动区抵消，避免内容被遮挡 */
-    --topbar-h: 230rpx;
+    --g2-rgb: 186, 230, 253;
+    --g3-rgb: 116, 208, 255;
+    /* 导航左右内边距：TopBar 与首屏主卡共用，保证内容左右对齐 */
+    --nav-padding: 36rpx;
+    /* 顶部吸顶栏高度，用于滚动区抵消（实际值由 TopBar emit 动态覆盖） */
+    --topbar-h: 190rpx;
     /* 底部自定义 TabBar 高度（含安全区），用于滚动区留出空间 */
     --tabbar-h: calc(110rpx + env(safe-area-inset-bottom));
 
@@ -322,27 +216,28 @@ const onTotalBalancePlaceholder = () => {
     margin: 0 auto;
     overflow: hidden;
     position: relative;
-    background: var(--g0);
+    background: #ffffff;
     font-family: var(--font-family);
 
     .topbar-sticky {
+      /* 页面级滚动下 fixed 吸顶：与滚动内容同渲染树，半透明玻璃可透出滚过的内容 */
       position: fixed;
       top: 0;
       left: 0;
       right: 0;
       z-index: 100;
-      background: linear-gradient(
-        180deg,
-        rgba(244, 252, 247, 0.92) 0%,
-        rgba(244, 252, 247, 0.78) 100%
-      );
-      backdrop-filter: blur(20rpx) saturate(180%);
-      -webkit-backdrop-filter: blur(20rpx) saturate(180%);
+      background: transparent;
     }
 
-    .page-scroll {
-      height: calc(100vh - var(--tabbar-h));
-      padding-top: var(--topbar-h);
+    /* 页面级滚动容器 .page-scroll 无需额外样式：高度由内容撑开，
+       顶部间距由内联 padding-top 动态设置（随内容滚动，可滚入顶栏后面），
+       末尾由 .page-bottom-gap 预留 TabBar 高度 */
+    /* 隐藏滚动条 */
+    .page-scroll ::-webkit-scrollbar {
+      display: none;
+      width: 0;
+      height: 0;
+      background: transparent;
     }
 
     /* 引导未完成提示条 */
@@ -355,8 +250,8 @@ const onTotalBalancePlaceholder = () => {
       border-radius: var(--radius-badge);
       background: linear-gradient(
         135deg,
-        rgba(37, 204, 93, 0.1),
-        rgba(37, 204, 93, 0.06)
+        rgba(34, 169, 240, 0.1),
+        rgba(34, 169, 240, 0.06)
       );
       border: 2rpx solid var(--g3);
 
@@ -383,53 +278,6 @@ const onTotalBalancePlaceholder = () => {
       .ot-arrow {
         font-size: 36rpx;
         color: var(--g5);
-      }
-    }
-
-    /* 首次记账情境引导卡 */
-    .first-record-guide {
-      display: flex;
-      align-items: center;
-      gap: 16rpx;
-      margin: 20rpx var(--page-margin);
-      padding: 28rpx 28rpx;
-      border-radius: var(--radius-badge);
-      background: linear-gradient(
-        135deg,
-        rgba(37, 204, 93, 0.12),
-        rgba(37, 204, 93, 0.06)
-      );
-      border: 2rpx solid var(--g3);
-
-      .frg-icon {
-        width: 56rpx;
-        height: 56rpx;
-        flex-shrink: 0;
-      }
-      .frg-info {
-        flex: 1;
-        display: flex;
-        flex-direction: column;
-      }
-      .frg-title {
-        font-size: 28rpx;
-        font-weight: 700;
-        color: var(--ink);
-      }
-      .frg-sub {
-        font-size: 20rpx;
-        color: var(--g6);
-        margin-top: 6rpx;
-        line-height: 1.4;
-      }
-      .frg-btn {
-        flex-shrink: 0;
-        padding: 16rpx 32rpx;
-        border-radius: var(--radius-pill);
-        @include sj-brand-gradient;
-        color: #fff;
-        font-size: 26rpx;
-        font-weight: 800;
       }
     }
 
@@ -478,6 +326,11 @@ const onTotalBalancePlaceholder = () => {
       gap: 20rpx;
       margin: var(--band-gap) var(--page-margin) 0;
 
+      // 余钱罐主卡：左右与导航同边距，顶部不留额外缝
+      &.bento--jar {
+        margin: 0 var(--nav-padding);
+      }
+
       .bento-jar {
         width: 100%;
         :deep(.budget-gauge-card) {
@@ -515,10 +368,10 @@ const onTotalBalancePlaceholder = () => {
         border-radius: 22rpx;
         background: linear-gradient(
           135deg,
-          rgba(194, 242, 200, 0.45),
-          rgba(137, 229, 156, 0.3)
+          rgba(186, 230, 253, 0.45),
+          rgba(116, 208, 255, 0.3)
         );
-        border: 2rpx solid rgba(137, 229, 156, 0.35);
+        border: 2rpx solid rgba(116, 208, 255, 0.35);
         display: flex;
         align-items: center;
         justify-content: center;
@@ -540,236 +393,6 @@ const onTotalBalancePlaceholder = () => {
       .tb-arrow {
         font-size: 36rpx;
         color: var(--g5);
-      }
-    }
-
-    /* 首页快捷入口横排（1:1:2 圆角矩形） */
-    .quick-row {
-      display: flex;
-      align-items: stretch;
-      gap: 16rpx;
-      margin: var(--band-gap) var(--page-margin) 0;
-    }
-    .quick-row > view {
-      margin: 0;
-    }
-    .quick-cell {
-      flex: 1.3;
-      min-width: 0;
-      border-radius: 24rpx;
-      box-sizing: border-box;
-      overflow: hidden;
-    }
-    .quick-cell.savings-pool-band {
-      flex: 1.7;
-      border-radius: 24rpx;
-    }
-    /* OCR 作为独立大按钮，保持横向 CTA 布局并整体居中 */
-    .quick-row .ocr-quick {
-      flex-direction: row;
-      align-items: center;
-      // justify-content: center;
-      gap: 18rpx;
-      background: var(--g1);
-      border: 2rpx solid var(--g1);
-      position: relative;
-    }
-    .quick-row .ocr-quick .ocr-quick-title {
-      color: var(--ink);
-    }
-    .quick-row .ocr-quick .ocr-quick-sub {
-      margin-top: 12rpx;
-      color: var(--ink2);
-    }
-    .quick-row .ocr-quick .ocr-quick-arrow {
-      color: var(--g5);
-    }
-    .quick-row .ocr-quick-icon {
-      width: 150rpx;
-      height: 110rpx;
-    }
-
-    /* 拍照识别记账快速入口（阶段 9） */
-    .ocr-quick {
-      margin: var(--band-gap) var(--page-margin) 0;
-      padding: 24rpx 28rpx;
-      display: flex;
-      align-items: center;
-      gap: 18rpx;
-      cursor: pointer;
-
-      .ocr-quick-icon {
-        width: 150rpx;
-        height: 110rpx;
-        position: absolute;
-        bottom: 10rpx;
-        right: 10rpx;
-        z-index: 0;
-      }
-      .ocr-quick-info {
-        display: flex;
-        flex-direction: column;
-        z-index: 5;
-      }
-      .ocr-quick-title {
-        font-size: 26rpx;
-        font-weight: 700;
-        color: var(--ink);
-      }
-      .ocr-quick-sub {
-        font-size: 20rpx;
-        color: var(--ink4);
-        margin-top: 4rpx;
-      }
-      .ocr-quick-arrow {
-        font-size: 36rpx;
-        color: var(--g5);
-      }
-    }
-
-    /* 存款池 */
-    .savings-pool-band {
-      margin: var(--band-gap) var(--page-margin) 0;
-      background: rgba(255, 255, 255, 0.65);
-      backdrop-filter: blur(32rpx) saturate(1.3);
-      -webkit-backdrop-filter: blur(32rpx) saturate(1.3);
-      border: 2rpx solid rgba(37, 204, 93, 0.55);
-      border-radius: 36rpx;
-      box-shadow: 0 4rpx 24rpx rgba(37, 204, 93, 0.06),
-        inset 0 2rpx 0 rgba(255, 255, 255, 0.9);
-      position: relative;
-
-      // .pool-inner {
-      //   width: 40rpx;
-      //   height: 40rpx;
-      //   border-radius: 14rpx 0 0 0;
-      //   border-top: 5rpx solid var(--g5);
-      //   border-left: 5rpx solid var(--g5);
-      //   position: absolute;
-      //   top: 5rpx;
-      //   left: 5rpx;
-      //   z-index: 10;
-      // }
-
-      .pool-row {
-        padding: 28rpx 32rpx;
-        display: flex;
-        flex-direction: row;
-        align-items: center;
-        gap: 24rpx;
-        position: relative;
-      }
-    }
-
-    .pool-icon {
-      width: 150rpx;
-      height: 116rpx;
-      position: absolute;
-      bottom: 10rpx;
-      right: 10rpx;
-      z-index: 0;
-    }
-    .pool-info {
-      flex: 1;
-      min-width: 0;
-      z-index: 5;
-    }
-
-    .pool-label {
-      font-size: 20rpx;
-      color: var(--ink4);
-      display: block;
-      margin-bottom: 6rpx;
-    }
-
-    .pool-amount {
-      font-size: 44rpx;
-      font-weight: 900;
-      color: var(--ink);
-      letter-spacing: -1.6rpx;
-      line-height: 1;
-    }
-
-    /* 总余额悬浮框（参考 BudgetGaugeCard.panel-float 毛玻璃风格） */
-    .pool-balance-float {
-      position: absolute;
-      right: 10rpx;
-      bottom: 10rpx;
-      z-index: 10;
-      min-width: 0;
-      width: auto;
-      max-width: 300rpx;
-      padding: 16rpx 22rpx 14rpx;
-      border-radius: 32rpx;
-      background: linear-gradient(
-        160deg,
-        rgba(255, 255, 255, 0.2) 0%,
-        rgba(255, 255, 255, 0.8) 100%
-      );
-      backdrop-filter: blur(44px);
-      -webkit-backdrop-filter: blur(44px);
-      border: 2rpx solid rgba(255, 255, 255, 0.8);
-      cursor: pointer;
-
-      .pbf-inner {
-        position: relative;
-
-        .pbf-label {
-          font-size: 20rpx;
-          color: var(--ink4);
-          font-weight: 500;
-          margin-bottom: 2rpx;
-          display: block;
-        }
-        .pbf-amount {
-          font-size: 40rpx;
-          font-weight: 900;
-          color: var(--g5);
-          letter-spacing: -2rpx;
-          line-height: 1.18;
-          max-width: 100%;
-          overflow-wrap: anywhere;
-          word-break: break-word;
-        }
-      }
-    }
-    .pool-trend-item {
-      display: flex;
-      align-items: center;
-      gap: 6rpx;
-
-      .trend-icon {
-        font-size: 22rpx;
-      }
-
-      .trend-text {
-        font-size: 20rpx;
-        font-weight: 500;
-        color: var(--g5);
-      }
-    }
-    .pool-trend-box {
-      display: flex;
-      flex-direction: column;
-      align-items: flex-end;
-      gap: 8rpx;
-      z-index: 5;
-
-      .pool-trend {
-        display: flex;
-        align-items: center;
-        gap: 6rpx;
-        cursor: pointer;
-
-        .trend-text {
-          font-size: 20rpx;
-          color: var(--ink4);
-        }
-
-        .trend-arrow {
-          font-size: 28rpx;
-          color: var(--ink4);
-        }
       }
     }
 
@@ -816,7 +439,9 @@ const onTotalBalancePlaceholder = () => {
     }
 
     .page-bottom-gap {
-      height: 120rpx;
+      /* TabBar 悬浮在内容之上（液态玻璃），末尾预留 TabBar 高度 + 余量，
+         让最后一条内容能完整滚出 TabBar 区域 */
+      height: calc(var(--tabbar-h) + 40rpx);
     }
   }
 }

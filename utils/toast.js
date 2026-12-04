@@ -1,5 +1,6 @@
-// 自定义 Toast：覆盖原生 uni.showToast / uni.hideToast，使全项目调用自动走 <Toast /> 组件。
-// 调用方式保持不变：uni.showToast({ title, icon, duration }) 或 uni.hideToast()。
+// 全局提示中心：覆盖 uni.showToast / uni.hideToast / uni.showLoading / uni.hideLoading（含 wx.* 同名 API），
+// 使全项目调用自动走页面里的 <Toast />（液态玻璃堆叠通知）组件。
+// 调用方式保持不变：uni.showToast({ title, icon, duration })、uni.showLoading({ title, mask })、uni.hideLoading()。
 
 let lastOptions = null
 
@@ -14,6 +15,15 @@ export function hideToast() {
   uni.$emit('app:toast-hide')
 }
 
+export function showLoading(options) {
+  uni.$emit('app:loading', options)
+  return options
+}
+
+export function hideLoading() {
+  uni.$emit('app:loading-hide')
+}
+
 // 便捷写法：toast('已保存') / toast('请先登录', 'none')
 export function toast(title, icon = 'none') {
   return showToast({ title, icon })
@@ -26,32 +36,35 @@ export function consumeLastToast() {
   return o
 }
 
-// 覆盖原生，使所有 uni.showToast(...) 调用路由到自定义组件。
-// 直接赋值失败（个别运行环境 showToast 为只读属性）时，用 defineProperty 强制覆盖。
-function installToastOverride() {
+// 覆盖原生，使所有调用路由到自定义组件。
+// 直接赋值失败（个别运行环境为只读属性）时，用 defineProperty 强制覆盖。
+function override(target, name, value) {
   try {
-    uni.showToast = showToast
+    target[name] = value
   } catch (e) {
     try {
-      Object.defineProperty(uni, 'showToast', {
-        value: showToast,
+      Object.defineProperty(target, name, {
+        value,
         writable: true,
         configurable: true,
       })
     } catch (e2) {
-      console.warn('[toast] 无法覆盖 uni.showToast，回退原生', e2)
+      console.warn('[toast] 无法覆盖 ' + name + '，回退原生', e2)
     }
   }
-  try {
-    uni.hideToast = hideToast
-  } catch (e) {
-    try {
-      Object.defineProperty(uni, 'hideToast', {
-        value: hideToast,
-        writable: true,
-        configurable: true,
-      })
-    } catch (e2) {}
+}
+
+function installToastOverride() {
+  override(uni, 'showToast', showToast)
+  override(uni, 'hideToast', hideToast)
+  override(uni, 'showLoading', showLoading)
+  override(uni, 'hideLoading', hideLoading)
+  // 微信端个别代码直接用 wx.*（如隐私协议授权 stores/privacy.js）
+  if (typeof wx !== 'undefined' && wx) {
+    override(wx, 'showToast', showToast)
+    override(wx, 'hideToast', hideToast)
+    override(wx, 'showLoading', showLoading)
+    override(wx, 'hideLoading', hideLoading)
   }
 }
 installToastOverride()

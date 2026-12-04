@@ -14,6 +14,8 @@
   --g6: #{$sj-g6};
   --g7: #{$sj-g7};
   --g8: #{$sj-g8};
+  --g9: #75B8FA;
+  --g10: #5297EB;
   --p0: #{$sj-p0};
   --p1: #{$sj-p1};
   --p2: #{$sj-p2};
@@ -53,6 +55,24 @@
   --glow: #{$sj-glow};
   --white-75: #{$sj-white-75};
   --shadow-light: #{$sj-shadow-light};
+
+  /* 语义状态色：成功 / 警告 / 错误 / 信息 */
+  --success-bg: #{$success-bg};
+  --success-border: #{$success-border};
+  --success-main: #{$success-main};
+  --success-text: #{$success-text};
+  --warning-bg: #{$warning-bg};
+  --warning-border: #{$warning-border};
+  --warning-main: #{$warning-main};
+  --warning-text: #{$warning-text};
+  --error-bg: #{$error-bg};
+  --error-border: #{$error-border};
+  --error-main: #{$error-main};
+  --error-text: #{$error-text};
+  --info-bg: #{$info-bg};
+  --info-border: #{$info-border};
+  --info-main: #{$info-main};
+  --info-text: #{$info-text};
 }
 
 @mixin sj-brand-gradient($deg: 135deg) {

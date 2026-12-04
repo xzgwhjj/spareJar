@@ -646,7 +646,7 @@ const cardStyle = computed(() => ({
   // 悬浮时放大（旋转已由外层 .wish-card-in 负责，避免 transform 冲突）
   &:active {
     transform: scale(0.98);
-    box-shadow: 0 10rpx 40rpx rgba(37, 204, 93, 0.18), 0 2rpx 10rpx rgba(0, 0, 0, 0.06),
+    box-shadow: 0 10rpx 40rpx rgba(34, 169, 240, 0.18), 0 2rpx 10rpx rgba(0, 0, 0, 0.06),
       inset 0 2rpx 0 rgba(255, 255, 255, 0.88);
   }
 
@@ -677,7 +677,7 @@ const cardStyle = computed(() => ({
   pointer-events: auto;
   // 背景由内联 :style="{ background: gradient }" 提供
   box-shadow: inset 0 2rpx 0 rgba(255, 255, 255, 0.9),
-    0 10rpx 28rpx rgba(37, 204, 93, 0.12);
+    0 10rpx 28rpx rgba(34, 169, 240, 0.12);
 
   // 叠白色半透明，让 gradient 变淡
   &::after {

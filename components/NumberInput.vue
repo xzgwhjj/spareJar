@@ -230,7 +230,7 @@ defineExpose({
   /* 聚焦态 */
   &.is-focused {
     border-color: var(--g5);
-    box-shadow: 0 0 0 6rpx rgba(37, 204, 93, 0.12);
+    box-shadow: 0 0 0 6rpx rgba(34, 169, 240, 0.12);
   }
 
   /* 禁用态 */

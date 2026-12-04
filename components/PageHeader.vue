@@ -3,7 +3,7 @@
     <!-- 左侧：返回按钮（默认图片图标）或自定义插槽 -->
     <view v-if="back" class="ph-back" @click="onBack">
       <image
-        :src="cdn('/app_static/images/icon_left.png')"
+        :src="cdn('/app_static/images/icon_left.png?v=20261124')"
         class="ph-back-icon"
         mode="aspectFit"
       ></image>
@@ -43,16 +43,17 @@ const props = defineProps({
 const emit = defineEmits(["back"]);
 
 // 顶部安全区：按状态栏/胶囊动态计算上内边距（与资产页/限额设置页一致）
-// 顶栏整体再上移约 16rpx（≈8px），避免返回键离顶部过远
+// 顶栏整体相对胶囊略微上移（≈4px），避免返回键离顶部过远
 function resolveTop() {
   try {
     const rect = uni.getMenuButtonBoundingClientRect();
     if (rect && rect.top > 0 && rect.height > 0) {
-      return `${rect.top - 4}px`;
+      // 由 -4px 改为 -2px：整体下移约 4rpx
+      return `${rect.top - 2}px`;
     }
   } catch (e) {}
   const { statusBarHeight = 20 } = uni.getSystemInfoSync();
-  return `${statusBarHeight + 40}px`;
+  return `${statusBarHeight + 42}px`;
 }
 
 const pagePaddingTop = ref(resolveTop());

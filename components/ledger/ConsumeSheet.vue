@@ -122,7 +122,7 @@ async function confirmConsume() {
   display: flex;
   align-items: center;
   gap: 20rpx;
-  background: rgba(37, 204, 93, 0.06);
+  background: rgba(34, 169, 240, 0.06);
   border-radius: 20rpx;
   padding: 20rpx;
   margin-bottom: 24rpx;
@@ -136,7 +136,7 @@ async function confirmConsume() {
     align-items: center;
     justify-content: center;
     font-size: 44rpx;
-    background: rgba(37, 204, 93, 0.1);
+    background: rgba(34, 169, 240, 0.1);
   }
   .cp-info {
     display: flex;

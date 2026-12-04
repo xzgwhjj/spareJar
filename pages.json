@@ -200,8 +200,8 @@
   "globalStyle": {
     "navigationBarTextStyle": "black",
     "navigationBarTitleText": "余钱贯",
-    "navigationBarBackgroundColor": "#f5fff7",
-    "backgroundColor": "#f5fff7"
+    "navigationBarBackgroundColor": "#ffffff",
+    "backgroundColor": "#ffffff"
   },
   "uniIdRouter": {}
 }

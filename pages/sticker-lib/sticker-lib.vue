@@ -402,7 +402,7 @@ import { onLoad, onShow } from "@dcloudio/uni-app";
 import { useUserStore } from "@/stores/user.js";
 import { requireLogin } from '@/utils/guard.js';
 import { formatFen } from "@/utils/money.js";
-import { cdn, getCloudTempUrl, getCloudTempUrls } from "@/utils/cdn.js";
+import { cdn, resolveCover, getCloudTempUrl, getCloudTempUrls } from "@/utils/cdn.js";
 import PageHeader from '@/components/PageHeader.vue';
 import { deleteCategory, updateCategory } from "@/api/sparejar.js";
 import { deleteCatIcon } from "@/utils/cloudFile.js";
@@ -661,13 +661,13 @@ const catForm = ref({
 const catNameFocus = ref(false);
 // 分类自定义图标：数据库存 cloud:// fileID，<image> 不能直接渲染，
 // 需经 getCloudTempUrl 解析成临时地址。这里集中维护 fileID→临时URL 的映射，
-// 模板统一用 iconDisplay(url) 取可显示地址（非 cloud:// 的原样返回）。
+// 模板统一用 iconDisplay(url)：cloud:// 换临时链，/app_static/... 拼 CDN 域名，其余原样返回。
 const catIconUrls = ref({});
 function iconDisplay(url) {
   if (!url) return "";
   url = String(url);
   if (url.startsWith("cloud://")) return catIconUrls.value[url] || "";
-  return url;
+  return resolveCover(url);
 }
 async function refreshCatIconUrls() {
   const ids = [];

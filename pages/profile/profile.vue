@@ -40,7 +40,7 @@
           <view class="card-user" @click="onEditProfile">
             <view class="avatar-ring">
               <view class="avatar-inner">
-                <image class="avatar-img" :src="avatarUrl" mode="aspectFit"></image>
+                <image class="avatar-img" :src="avatarUrl" mode="aspectFit" @error="onAvatarError"></image>
               </view>
             </view>
             <view class="card-user-info">
@@ -462,12 +462,12 @@
 <script setup>
 import { listTransactions, updateSettings } from "@/api/sparejar.js";
 import { useUserStore } from "@/stores/user.js";
-import { cdn } from "@/utils/cdn.js";
+import { cdn, createCloudImageResolver } from "@/utils/cdn.js";
 import PageHeader from "@/components/PageHeader.vue";
 import BaseModal from "@/components/BaseModal.vue";
 import { addDaysToDateKey, todayDateKey } from "@/utils/date.js";
 import { formatFen } from "@/utils/money.js";
-import { computed, onMounted, onUnmounted, ref } from "vue";
+import { computed, onMounted, onUnmounted, ref, watch } from "vue";
 
 const {
   isGuest,
@@ -498,11 +498,29 @@ const displayName = computed(() => {
   return "余钱罐用户";
 });
 
-// 用户头像：接口返回优先，缺失或游客使用默认头像
+// 用户头像：直接读数据库 users.avatar_url；空值 / cloud:// 未解析 / 加载失败均回退固定默认图
+const DEFAULT_AVATAR = cdn("/app_static/images/icon_goal_flat.png");
+const cloud = createCloudImageResolver();
+const avatarFailed = ref(false);
 const avatarUrl = computed(() => {
-  const url = state.user && state.user.avatar_url;
-  return url ? url : cdn("/app_static/images/icon_avatar.png");
+  if (avatarFailed.value) return DEFAULT_AVATAR;
+  const raw = state.user && state.user.avatar_url;
+  if (!raw) return DEFAULT_AVATAR;
+  const src = String(raw);
+  const url = src.startsWith("/") ? cdn(src) : cloud.display(src);
+  return url || DEFAULT_AVATAR;
 });
+watch(
+  () => state.user && state.user.avatar_url,
+  (raw) => {
+    avatarFailed.value = false;
+    if (raw && String(raw).startsWith("cloud://")) cloud.resolve([raw]);
+  },
+  { immediate: true }
+);
+function onAvatarError() {
+  avatarFailed.value = true;
+}
 
 onMounted(() => {
   // 每分钟刷新时段，跨时段自动切换问候
@@ -1181,7 +1199,7 @@ async function exportData() {
 .greet-bubble.greet-afternoon {
   top: -40rpx;
   background: rgba(255, 247, 240, 0.95);
-  border-color: rgba(255, 170, 120, 0.6);
+  border-color: rgba(186, 230, 253, 0.6);
   box-shadow: 0 6rpx 18rpx rgba(190, 120, 70, 0.16);
 }
 .greet-bubble.greet-evening {

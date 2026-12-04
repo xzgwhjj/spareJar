@@ -6,7 +6,7 @@ export const CDN_BASE = 'https://env-00jy6jupik80-static.normal.cloudstatic.cn';
 
 /**
  * 拼接 CDN 资源完整地址。
- * @param {string} path 资源相对路径，例如 '/app_static/images/icon_avatar.png'
+ * @param {string} path 资源相对路径，例如 '/app_static/images/icon_goal_flat.png'
  * @returns {string} 完整 CDN 地址
  */
 export const cdn = (path) => `${CDN_BASE}${path.startsWith('/') ? '' : '/'}${path}`;

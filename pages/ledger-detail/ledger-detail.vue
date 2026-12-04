@@ -86,14 +86,10 @@
               @click="toggleMember(m.user_id)"
             >
               <image
-                v-if="m.avatar_url"
-                :src="cloud.display(m.avatar_url)"
-                mode="aspectFill"
+                :src="cloud.display(m.avatar_url) || DEFAULT_AVATAR"
+                mode="aspectFit"
                 class="member-avatar-img"
               />
-              <text v-else class="member-avatar-fallback">{{
-                (m.nickname || "我").slice(0, 1)
-              }}</text>
               <text v-if="m.is_self" class="member-self-tag">我</text>
             </view>
           </view>
@@ -299,12 +295,10 @@
               @click="toggleMember(m.user_id)"
             >
               <image
-                v-if="m.avatar_url"
                 class="member-avatar-img"
-                :src="cloud.display(m.avatar_url)"
-                mode="aspectFill"
+                :src="cloud.display(m.avatar_url) || DEFAULT_AVATAR"
+                mode="aspectFit"
               />
-              <text v-else>{{ m.nickname.slice(0, 1) }}</text>
             </view>
           </view>
           <view class="sort-ctrl">
@@ -402,9 +396,11 @@ import {
 } from "@/api/sparejar.js";
 import { formatDateKey, formatMonthKey } from "@/utils/date.js";
 import { hexToRgba } from "@/utils/coverColor.js";
-import { resolveCover, getCloudTempUrl, createCloudImageResolver } from "@/utils/cdn.js";
+import { cdn, resolveCover, getCloudTempUrl, createCloudImageResolver } from "@/utils/cdn.js";
 
 const { state, categoryMap, loadCategories } = useUserStore();
+// 全站头像兜底统一图
+const DEFAULT_AVATAR = cdn("/app_static/images/icon_goal_flat.png");
 // cloud:// 头像需解析成临时 URL 才能被 <image> 渲染
 const cloud = createCloudImageResolver();
 function resolveMemberAvatars() {
@@ -1262,11 +1258,6 @@ const goBack = () => uni.navigateBack();
     height: 100%;
     border-radius: 50%;
     display: block;
-  }
-
-  .member-avatar-fallback {
-    font-size: 30rpx;
-    font-weight: 700;
   }
 
   /* 自己：主题色描边 + 右下角“我”角标，便于识别默认付款人 */

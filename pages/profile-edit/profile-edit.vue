@@ -3,7 +3,7 @@
     <PageHeader title="编辑资料" @back="goBack" />
 
     <view class="avatar-section">
-      <image class="avatar-preview" :src="previewAvatar || defaultAvatar" mode="aspectFill" />
+      <image class="avatar-preview" :src="previewAvatar || defaultAvatar" mode="aspectFill" @error="onPreviewError" />
       <button class="avatar-btn" open-type="chooseAvatar" @chooseavatar="onChooseAvatar">
         选择微信头像
       </button>
@@ -24,29 +24,52 @@
     </view>
 
     <view class="save-btn" @click="save"><text>保存</text></view>
+    <Toast />
   </view>
 </template>
 
 <script setup>
-import { ref, computed } from 'vue'
+import { ref, computed, watch } from 'vue'
 import { useUserStore } from '@/stores/user.js'
-import { cdn } from '@/utils/cdn.js'
+import { cdn, createCloudImageResolver } from '@/utils/cdn.js'
 import PageHeader from '@/components/PageHeader.vue'
 
 const { state, updateProfile } = useUserStore()
 
-const defaultAvatar = cdn('/app_static/images/icon_avatar.png')
+const defaultAvatar = cdn('/app_static/images/icon_goal_flat.png')
 const nickname = ref((state.user && state.user.nickname) || '')
 const tempAvatar = ref('') // 选中后的本地临时路径
 const uploadedAvatar = ref('') // 已上传云存储的 fileID
 const needUpload = computed(() => !!(tempAvatar.value && !uploadedAvatar.value))
 
+// 数据库头像可能是 cloud:// fileID，需解析成临时 URL 才能被 <image> 渲染
+const cloud = createCloudImageResolver()
+const previewFailed = ref(false)
+
 const previewAvatar = computed(() => {
+  if (previewFailed.value) return ''
   if (tempAvatar.value) return tempAvatar.value
-  if (uploadedAvatar.value) return uploadedAvatar.value
-  const u = state.user && state.user.avatar_url
-  return u || ''
+  const u = uploadedAvatar.value || (state.user && state.user.avatar_url)
+  if (!u) return ''
+  const src = String(u)
+  return src.startsWith('/') ? cdn(src) : cloud.display(src)
 })
+
+watch(
+  () => [state.user && state.user.avatar_url, uploadedAvatar.value],
+  () => {
+    previewFailed.value = false;
+    const ids = [state.user && state.user.avatar_url, uploadedAvatar.value].filter(
+      (v) => v && String(v).startsWith('cloud://')
+    );
+    if (ids.length) cloud.resolve(ids);
+  },
+  { immediate: true }
+);
+
+function onPreviewError() {
+  previewFailed.value = true;
+}
 
 function goBack() {
   if (getCurrentPages().length > 1) uni.navigateBack()

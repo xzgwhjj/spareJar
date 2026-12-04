@@ -1,9 +1,13 @@
 <template>
-  <view class="budget-gauge-card card-in-1" :class="cardClass" data-cmp="BudgetGaugeCard">
+  <view
+    class="budget-gauge-card card-in-1"
+    :class="{ 'is-banner': TODAY_CATEGORY_GROUPS.length > 0 }"
+    data-cmp="BudgetGaugeCard"
+  >
     <!-- 背景光晕 -->
     <view
       class="bg-glow"
-      :class="{ 'over-glow': isOver && !isYearOver, 'year-glow': isYearOver }"
+      :class="{ 'over-glow': over && !isYearOver, 'year-glow': isYearOver }"
     />
 
     <!-- 标题行 -->
@@ -41,123 +45,209 @@
 
     <!-- 罐体 + 悬浮 HUD -->
     <view class="jar-hud-area">
-      <!-- 存钱罐 SVG -->
-      <view class="jar-wrapper" :style="jarStyle" v-if="false">
-        <SavingsJar
-          :pct="pct"
-          :is-over="isOver"
-          :left-pct="pct"
-          :auto-cycle="!hasLimit"
-        />
-        <text class="jar-limit-text" v-if="dailyLimitFen > 0"
-          >满额 ¥{{ dailyLimitText }}</text
-        >
-      </view>
-
-      <!-- 悬浮面板 -->
-      <view
-        class="panel-float"
-        :style="{
-          outline: isOver
-            ? '2rpx solid rgba(255,107,107,0.18)'
-            : '2rpx solid rgba(var(--brand-rgb), 0.18)',
-          boxShadow: isOver
-            ? '0 16rpx 56rpx rgba(255,107,107,0.14),0 2px 8px rgba(0,0,0,0.05), inset 0 1.5px 0 rgba(255,255,255,0.98)'
-            : '0 16rpx 56rpx rgba(var(--brand-rgb), 0.2),0 2px 8px rgba(0,0,0,0.07), inset 0 1.5px 0 rgba(255,255,255,0.98)',
-        }"
-      >
-        <view class="hud-inner">
-          <text class="hud-label">{{ hudLabel }}</text>
-          <!-- 完整金额气泡（点击金额切换显示，定位在金额上方，无遮罩） -->
+      <!-- 悬浮小卡片组：一排在动画上方，底部与动画顶部略叠加 -->
+      <view class="hud-row">
+        <!-- ① 金额框 -->
+        <view class="mini-card mini-card--amount" :class="{ 'is-over': over }">
+          <text class="mini-label">{{ hudLabel }}</text>
+          <!-- 完整金额气泡（点击金额切换显示） -->
           <view v-if="showAmountTip" class="amount-tip" @tap.stop>
             <text class="amount-tip-value">¥{{ hudAmountFull }}</text>
           </view>
           <text
-            class="hud-amount"
-            :class="{ 'over-amount': isOver, tappable: hudAmountTappable }"
+            class="mini-amount"
+            :class="{ tappable: hudAmountTappable }"
             @tap="toggleAmountTip"
             >¥{{ hudAmount }}</text
           >
-          <text
-            class="hud-spent"
-            v-if="hasLimit"
-            :class="{ tappable: limitTipTappable }"
-            @tap="toggleLimitTip"
-            >已用 ¥{{ spentText
-            }}<template v-if="totalDailyLimitFen > 0">
-              · 限额 ¥{{ totalDailyLimitText }}</template
-            ></text
-          >
-          <!-- 限额说明气泡（点击“已用·限额”一行弹出，展示固定限额+结余限额=总限额） -->
-          <view v-if="showLimitTip && limitTipTappable" class="limit-tip" @tap.stop>
-            <text class="limit-tip-row">固定限额 ¥{{ dailyLimitText }}</text>
-            <text class="limit-tip-row" v-if="pendingRolloverFen > 0"
-              >+ 结余限额 ¥{{ pendingRolloverText }}</text
-            >
-            <view class="limit-tip-divider" v-if="pendingRolloverFen > 0" />
-            <text class="limit-tip-row limit-tip-total"
-              >= 总限额 ¥{{ totalDailyLimitText }}</text
-            >
-          </view>
-          <!-- 日维度进度：名称 | 细轨道 + 粗填充 | 百分比 -->
-          <view class="gauge-row" :class="{ 'is-over': isOver }">
-            <text class="gauge-row-name">今日</text>
-            <view class="gauge-track" :class="{ 'loop-bar': !hasLimit }">
-              <view class="gauge-fill" :style="dayFillStyle" />
-            </view>
-            <text class="gauge-row-pct">{{
+        </view>
+
+        <!-- ② 今日进度框：横向填充色 + 中间 % / 已用 -->
+        <view class="mini-card mini-card--gauge" :class="{ 'is-over': over }">
+          <view
+            class="mini-fill"
+            :class="{ 'loop-fill': !hasLimit }"
+            :style="dayFillStyle"
+          />
+          <view class="mini-body">
+            <text class="mini-name">今日</text>
+            <text class="mini-pct">{{
               hasLimit ? Math.round(spentPct * 100) + "%" : "—"
             }}</text>
-          </view>
-
-          <!-- 月/年维度次级池进度（日维度不显示） -->
-          <template v-if="poolBar.show">
-            <view class="gauge-row" :class="{ 'is-over': poolBar.breached }">
-              <text class="gauge-row-name">{{ poolBar.label }}</text>
-              <view class="gauge-track">
-                <view class="gauge-fill" :style="poolFillStyle" />
-              </view>
-              <text class="gauge-row-pct">{{ Math.round(poolBar.pct * 100) + "%" }}</text>
+            <view class="mini-sub" v-if="hasLimit">
+              <text class="mini-sub-seg">已用 ¥{{ spentText }}</text>
+              <text class="mini-sub-seg">/ ¥{{ totalDailyLimitText }}</text>
             </view>
-            <text class="gauge-row-note"
-              >已用 ¥{{ poolBar.consumedText
-              }}<template v-if="poolBar.movedOutText">
-                · 转出 ¥{{ poolBar.movedOutText }}</template
-              >
-              / ¥{{ poolBar.poolText }}</text
-            >
-          </template>
+            <text class="mini-sub" v-else>已用 ¥{{ spentText }}</text>
+          </view>
         </view>
+
+        <!-- ③ 月/年池进度框（仅月/年维度显示） -->
+        <view
+          v-if="poolBar.show"
+          class="mini-card mini-card--gauge mini-card--pool"
+          :class="{ 'is-over': poolBar.breached }"
+        >
+          <view class="mini-fill" :style="poolFillStyle" />
+          <view class="mini-body">
+            <text class="mini-name">{{ poolBar.label }}</text>
+            <text class="mini-pct">{{ Math.round(poolBar.pct * 100) + "%" }}</text>
+            <view class="mini-sub">
+              <text class="mini-sub-seg">已用 ¥{{ poolBar.consumedText }}</text>
+              <text class="mini-sub-seg">/ ¥{{ poolBar.poolText }}</text>
+            </view>
+            <text class="mini-sub mini-sub--muted" v-if="poolBar.movedOutText"
+              >转出 ¥{{ poolBar.movedOutText }}</text
+            >
+          </view>
+        </view>
+      </view>
+
+      <!-- 有今日消费：按分类归并轮播，每笔账目以气泡飘在分类图标上；无记录才显示品牌文案 + Lottie -->
+      <view
+        class="jar-wrapper"
+        :style="{
+          marginTop: bannerHeightPx > 0 ? '-' + bannerHeightPx / 6 + 'px' : '-16rpx',
+        }"
+        @tap="goAddRecord"
+        @touchstart="onJarTouchStart"
+        @touchend="onJarTouchEnd"
+        hover-class="jar-wrapper--hover"
+      >
+        <swiper
+          v-if="TODAY_CATEGORY_GROUPS.length > 0"
+          class="jar-today"
+          :autoplay="TODAY_CATEGORY_GROUPS.length > 1"
+          :circular="TODAY_CATEGORY_GROUPS.length > 1"
+          :interval="180000"
+          :duration="600"
+          :current="activeCatIndex"
+          :style="bannerHeightPx ? { height: bannerHeightPx + 'px' } : {}"
+          @change="onSwiperChange"
+        >
+          <swiper-item v-for="group in TODAY_CATEGORY_GROUPS" :key="group.key">
+            <view class="jar-today-slide">
+              <!-- 成品 3D 图：单层显示，无需对齐偏移 -->
+              <image
+                v-if="group.src"
+                class="jar-today-icon"
+                :src="group.src"
+                mode="widthFix"
+                @load="onBannerLoad"
+              />
+              <view
+                v-for="(b, bi) in group.bills"
+                :key="b.id"
+                class="jar-bubble"
+                :style="bubbleStyle(bi)"
+                @tap.stop
+              >
+                <text class="jar-bubble-amt">{{ b.amountText }}</text>
+              </view>
+            </view>
+          </swiper-item>
+        </swiper>
+        <template v-else>
+          <view class="jar-copy">
+            <view class="jar-brand">
+              <image
+                class="jar-brand-logo"
+                :src="cdn('/app_static/images/icon_logo.png')"
+                mode="aspectFit"
+              />
+              <text class="jar-brand-cn">余钱罐</text>
+            </view>
+            <text class="jar-lead">开始今天的第一笔记账</text>
+            <text class="jar-slogan">把省下的钱攒成惊喜</text>
+          </view>
+          <view class="jar-anim">
+            <HouseLottie />
+          </view>
+        </template>
       </view>
     </view>
 
     <!-- 今日消费 chips -->
-    <view class="stats-panel" v-if="BILLS.length > 0">
-      <text class="stats-title">今日消费</text>
-      <view class="stats-chips">
+    <view class="stats-panel" v-if="TODAY_CATEGORY_GROUPS.length > 0">
+      <scroll-view
+        class="stats-cats"
+        scroll-x
+        enhanced
+        :show-scrollbar="false"
+        :scroll-left="catScrollLeft"
+        @scroll="onCatsScroll"
+      >
         <view
-          v-for="b in BILLS"
-          :key="b.id"
-          class="stat-chip"
-          :style="{ background: b.bg }"
+          v-for="(g, gi) in TODAY_CATEGORY_GROUPS"
+          :key="g.key"
+          class="stats-cat-card"
+          :class="{
+            'stats-cat-card--over': over,
+            'stats-cat-card--active': gi === activeCatIndex,
+          }"
+          @tap="onCatTap(gi)"
         >
-          <text>{{ b.icon }}</text>
-          <text>¥{{ Math.abs(b.amount) }}</text>
+          <image
+            v-if="g.listSrc"
+            class="stats-cat-img"
+            :src="g.listSrc"
+            mode="aspectFit"
+          />
+          <view v-else class="stats-cat-img--ph">
+            <text>{{ g.name.slice(0, 1) }}</text>
+          </view>
+          <view class="stats-cat-info">
+            <text class="stats-cat-name">{{ g.name }}</text>
+            <text class="stats-cat-amount">{{
+              formatFen(g.totalFen, { withSymbol: true })
+            }}</text>
+          </view>
+        </view>
+      </scroll-view>
+    </view>
+
+    <!-- 下拉展开：全屏大图预览（上滑或点击收起） -->
+    <view
+      v-if="previewVisible && activeGroup"
+      class="preview-mask"
+      @tap="closePreview"
+      @touchstart="onPreviewTouchStart"
+      @touchend="onPreviewTouchEnd"
+      @touchmove.stop
+    >
+      <view class="preview-stage">
+        <image
+          v-if="activeGroup.src"
+          class="preview-image"
+          :src="activeGroup.src"
+          mode="aspectFit"
+        />
+        <view
+          v-for="(b, bi) in activeGroup.bills"
+          :key="b.id"
+          class="jar-bubble preview-bubble"
+          :style="bubbleStyle(bi)"
+        >
+          <text class="jar-bubble-amt">{{ b.amountText }}</text>
         </view>
       </view>
-      <text class="stats-total">
-        共 <text class="strong">{{ BILLS.length }}</text> 笔 · 合计
-        <text class="strong" :class="{ 'over-total': isOver }">¥{{ TOTAL_BILLS }}</text>
-      </text>
+      <view class="preview-caption">
+        <text class="preview-caption-name">{{ activeGroup.name }}</text>
+        <text class="preview-caption-amount">{{
+          formatFen(activeGroup.totalFen, { withSymbol: true })
+        }}</text>
+        <text class="preview-caption-tip">上滑或点击收起</text>
+      </view>
     </view>
   </view>
 </template>
 
 <script setup>
-import { computed, ref, watch, nextTick, getCurrentInstance, onMounted } from "vue";
+import { computed, ref } from "vue";
 import { onHide, onUnload } from "@dcloudio/uni-app";
-import SavingsJar from "./SavingsJar.vue";
+import HouseLottie from "./HouseLottie.vue";
 import { useUserStore } from "@/stores/user.js";
+import { cdn, resolveCover } from "@/utils/cdn.js";
 import { formatFen } from "@/utils/money.js";
 
 const props = defineProps({
@@ -166,48 +256,243 @@ const props = defineProps({
   overKind: { type: String, default: "none" },
 });
 
-const {
-  state,
-  categoryMap,
-  dailyLimitFen,
-  pendingRolloverFen,
-  totalDailyLimitFen,
-  spentTodayFen,
-  leftTodayFen,
-  monthPoolFen,
-  monthConsumedFen,
-  yearPoolFen,
-  yearConsumedFen,
-  monthPoolMovedOutFen,
-  yearPoolMovedOutFen,
-  isOverLimit,
-  checkLoggedIn,
-} = useUserStore();
+const store = useUserStore();
+const { state, categoryMap, isOverLimit, checkLoggedIn } = store;
 
-// 今日消费明细（真实账单前若干条，单行紧凑排列）
-const BILLS = computed(() => {
-  const map = categoryMap.value;
-  return (state.dashboard.transactions || []).slice(0, 12).map((tx) => {
-    const cat = tx.category_id ? map[String(tx.category_id)] : null;
-    const income = tx.type === "income" || tx.type === "refund";
-    const amountFen = typeof tx.amount === "number" ? tx.amount : 0;
-    return {
-      id: String(tx._id),
-      icon: cat ? cat.icon : income ? "💰" : "📦",
-      bg: income ? "#E6F7EC" : "#FFEAEA",
-      amount: amountFen / 100,
-    };
-  });
-});
-const TOTAL_BILLS = computed(
-  () =>
-    (state.dashboard.transactions || []).reduce(
-      (s, tx) => s + (typeof tx.amount === "number" ? Math.abs(tx.amount) : 0),
-      0
-    ) / 100
+// ===== 临时样式预览数据（看完效果把 MOCK_PREVIEW 改回 false 即可恢复真实数据）=====
+const MOCK_PREVIEW = true;
+const MOCK = {
+  dailyLimitFen: 50000, // 固定限额 ¥500
+  totalDailyLimitFen: 60000, // 总限额 ¥600
+  spentTodayFen: 40800, // 今日已用 ¥408 → 今日进度 68%
+  leftTodayFen: 19200, // 还可花 ¥192
+  monthPoolFen: 200000, // 月池 ¥2000
+  monthConsumedFen: 76000, // 本月已用 ¥760 → 月进度 38%
+  monthPoolMovedOutFen: 0,
+  yearPoolFen: 200000,
+  yearConsumedFen: 84000, // 本年已用 ¥840 → 年进度 42%
+  yearPoolMovedOutFen: 0,
+  limitDim: "month", // day=2 框 / month|year=3 框
+  isOver: false,
+  transactions: [
+    // 测试：交通 + 餐饮 两个分类的轮播
+    { _id: "m3", type: "expense", amount: 2600, category_name: "交通" },
+    { _id: "m4", type: "expense", amount: 3200, category_name: "交通" },
+    { _id: "m5", type: "expense", amount: 3500, category_name: "餐饮" },
+    { _id: "m6", type: "expense", amount: 1800, category_name: "餐饮" },
+  ],
+};
+// 预览时覆盖 store 的金额/池数值；关闭时原样透传真实数据
+const mockVal = (key, realRef) =>
+  computed(() => (MOCK_PREVIEW ? MOCK[key] : realRef.value));
+const dailyLimitFen = mockVal("dailyLimitFen", store.dailyLimitFen);
+const totalDailyLimitFen = mockVal("totalDailyLimitFen", store.totalDailyLimitFen);
+const spentTodayFen = mockVal("spentTodayFen", store.spentTodayFen);
+const leftTodayFen = mockVal("leftTodayFen", store.leftTodayFen);
+const monthPoolFen = mockVal("monthPoolFen", store.monthPoolFen);
+const monthConsumedFen = mockVal("monthConsumedFen", store.monthConsumedFen);
+const yearPoolFen = mockVal("yearPoolFen", store.yearPoolFen);
+const yearConsumedFen = mockVal("yearConsumedFen", store.yearConsumedFen);
+const monthPoolMovedOutFen = mockVal("monthPoolMovedOutFen", store.monthPoolMovedOutFen);
+const yearPoolMovedOutFen = mockVal("yearPoolMovedOutFen", store.yearPoolMovedOutFen);
+const txList = computed(() =>
+  MOCK_PREVIEW ? MOCK.transactions : state.dashboard.transactions || []
 );
 
-const over = computed(() => props.isOver || isOverLimit.value);
+// ===== 测试：今日有记账记录时，展示这些记录所属分类的 CDN 图标轮播 =====
+// 15 个分类与 CDN 图标一一对应，资源统一放在 /app_static/images/ 下
+// 换图后改这里的版本号即可强制刷新缓存（CDN 与 WebView 都会按 URL 缓存）
+const ICON_VER = "20261126";
+const catIcon = (name) => cdn(`/app_static/images/${name}.png?v=${ICON_VER}`);
+// 统一给图标 URL 加版本参数，破缓存（兼容已有的 ? 查询串）
+const withIconVer = (url) => {
+  if (!url) return "";
+  return `${url}${url.includes("?") ? "&" : "?"}v=${ICON_VER}`;
+};
+// 成品 3D 图：文件名加 _3d 后缀（icon_transport.png → icon_transport_3d.png）
+// 设计已把底图+凸出主体+投影合成一张，前端单层显示，无需对齐偏移
+const FINAL_ICON_SUFFIX = "_3d";
+const finalSrcOf = (url) => {
+  if (!url) return "";
+  return url.replace(/\.png(\?|$)/, `${FINAL_ICON_SUFFIX}.png$1`);
+};
+// 分类列表图标：用 _center 结尾的小图
+const LIST_ICON_SUFFIX = "_center";
+const listSrcOf = (url) => {
+  if (!url) return "";
+  return url.replace(/\.png(\?|$)/, `${LIST_ICON_SUFFIX}.png$1`);
+};
+const CATEGORY_CDN_ICONS = {
+  餐饮: catIcon("icon_dining"),
+  交通: catIcon("icon_transport"),
+  购物: catIcon("icon_shopping"),
+  居家: catIcon("icon_home"),
+  通讯: catIcon("icon_communication"),
+  娱乐: catIcon("icon_entertainment"),
+  医疗: catIcon("icon_medical"),
+  教育: catIcon("icon_education"),
+  工作: catIcon("icon_work"),
+  亲子: catIcon("icon_parent_child"),
+  宠物: catIcon("icon_pet"),
+  人情社交: catIcon("icon_social"),
+  保险: catIcon("icon_insurance"),
+  运动健身: catIcon("icon_fitness"),
+  其他: catIcon("icon_other"),
+  工资薪金: catIcon("icon_salary"),
+  副业兼职: catIcon("icon_side_income"),
+  投资收益: catIcon("icon_invest_return"),
+  人情收入: catIcon("icon_gift_income"),
+  退款返利: catIcon("icon_refund_rebate"),
+  报销收入: catIcon("icon_reimbursement"),
+  经营收入: catIcon("icon_business_income"),
+  房租收入: catIcon("icon_rent_income"),
+  稿酬劳务: catIcon("icon_royalty_labor"),
+  补贴津贴: catIcon("icon_subsidy"),
+  奖金分红: catIcon("icon_bonus_dividend"),
+  二手转卖: catIcon("icon_resale"),
+  其他收入: catIcon("icon_other_income"),
+};
+// 今日消费按分类归并：每个分类一屏，分类下每笔账目各一个气泡
+// 真实数据只有 category_id，需经 categoryMap 取分类名；预览数据可直接带 category_name
+const TODAY_CATEGORY_GROUPS = computed(() => {
+  const map = categoryMap.value;
+  const all = state.allCategories || [];
+  const groups = new Map();
+  txList.value.forEach((tx) => {
+    if (tx.type === "income" || tx.type === "refund") return;
+    const cat = tx.category_id ? map[String(tx.category_id)] : null;
+    const name =
+      tx.category_name || (typeof cat === "string" ? cat : cat && cat.name) || "其他";
+    if (!groups.has(name)) {
+      const doc = all.find((c) => c && c.name === name);
+      const baseSrc = withIconVer(
+        doc && doc.icon_url ? resolveCover(doc.icon_url) : CATEGORY_CDN_ICONS[name] || ""
+      );
+      groups.set(name, {
+        key: name,
+        name,
+        src: finalSrcOf(baseSrc),
+        listSrc: listSrcOf(baseSrc),
+        bills: [],
+        totalFen: 0,
+      });
+    }
+    const group = groups.get(name);
+    const amountFen = Math.abs(typeof tx.amount === "number" ? tx.amount : 0);
+    group.totalFen += amountFen;
+    group.bills.push({
+      id: String(tx._id),
+      amountText: formatFen(amountFen, { withSymbol: true }),
+    });
+  });
+  return Array.from(groups.values());
+});
+// 气泡错落位置（同一分类多笔时按序散开，避免叠在一起）
+const BUBBLE_SPOTS = [
+  { left: "12%", top: "24%" },
+  { left: "56%", top: "20%" },
+  { left: "30%", top: "52%" },
+  { left: "68%", top: "46%" },
+  { left: "8%", top: "70%" },
+  { left: "48%", top: "74%" },
+];
+const bubbleStyle = (i) => BUBBLE_SPOTS[i % BUBBLE_SPOTS.length];
+
+// 轮播与下方分类列表联动
+const activeCatIndex = ref(0);
+const catScrollLeft = ref(0);
+const CAT_CARD_W = 276; // 卡片 260rpx + 间距 16rpx
+// 程序驱动切换时上锁，忽略 swiper 回传的 change（circular 下常带回旧索引）与列表 scroll，
+// 避免点卡片切过去又被回传事件弹回。锁定时长略大于 swiper 的 600ms 切换动画。
+let linkLocked = false;
+let linkTimer = null;
+const lockLink = () => {
+  linkLocked = true;
+  clearTimeout(linkTimer);
+  linkTimer = setTimeout(() => {
+    linkLocked = false;
+  }, 700);
+};
+const onSwiperChange = (e) => {
+  if (linkLocked) return;
+  const next = e && e.detail ? e.detail.current : 0;
+  if (typeof next !== "number" || next === activeCatIndex.value) return;
+  activeCatIndex.value = next;
+  lockLink();
+  catScrollLeft.value = Math.max(0, next * CAT_CARD_W - 80);
+};
+const onCatTap = (i) => {
+  if (i === activeCatIndex.value) return;
+  lockLink();
+  activeCatIndex.value = i;
+  catScrollLeft.value = Math.max(0, i * CAT_CARD_W - 80);
+};
+const onCatsScroll = (e) => {
+  if (linkLocked) return;
+  const left = e && e.detail ? e.detail.scrollLeft || 0 : 0;
+  const next = Math.round(left / CAT_CARD_W);
+  if (next !== activeCatIndex.value) activeCatIndex.value = next;
+};
+
+/* 轮播框高度 = 图宽(BASE_W 比例)按原图比例换算的高度，框与上层图一致 */
+const BANNER_W_RATIO = 0.88; // 成品图显示宽度 = 750rpx 的 88%
+const bannerHeightPx = ref(0);
+function onBannerLoad(e) {
+  const d = e && e.detail;
+  if (!d || !d.width || !d.height) return;
+  let winW = 375;
+  try {
+    const info = uni.getWindowInfo ? uni.getWindowInfo() : uni.getSystemInfoSync();
+    winW = (info && info.windowWidth) || 375;
+  } catch (err) {}
+  bannerHeightPx.value = Math.round((winW * BANNER_W_RATIO * d.height) / d.width);
+}
+
+/* ===== 轮播下拉 → 全屏大图预览；上滑或点击 → 收起 ===== */
+const activeGroup = computed(
+  () => TODAY_CATEGORY_GROUPS.value[activeCatIndex.value] || null
+);
+const previewVisible = ref(false);
+let jarTouchStart = null;
+let suppressGoAdd = false;
+const OPEN_THRESHOLD = 40; // px，向下拖拽超过该距离展开
+function onJarTouchStart(e) {
+  const t = e && e.touches && e.touches[0];
+  jarTouchStart = t ? { x: t.clientX, y: t.clientY } : null;
+}
+function onJarTouchEnd(e) {
+  if (!jarTouchStart) return;
+  const t = e && e.changedTouches && e.changedTouches[0];
+  jarTouchStart = null;
+  if (!t) return;
+  const dy = t.clientY - jarTouchStart.y;
+  const dx = t.clientX - jarTouchStart.x;
+  // 明显向下、且纵向主导才展开（避开横向切分类与页面滚动）
+  if (dy > OPEN_THRESHOLD && dy > Math.abs(dx) * 1.2) {
+    suppressGoAdd = true;
+    previewVisible.value = true;
+    setTimeout(() => {
+      suppressGoAdd = false;
+    }, 350);
+  }
+}
+let previewTouchStartY = 0;
+function onPreviewTouchStart(e) {
+  const t = e && e.touches && e.touches[0];
+  previewTouchStartY = t ? t.clientY : 0;
+}
+function onPreviewTouchEnd(e) {
+  const t = e && e.changedTouches && e.changedTouches[0];
+  if (!t) return;
+  if (previewTouchStartY - t.clientY > OPEN_THRESHOLD) closePreview();
+}
+function closePreview() {
+  previewVisible.value = false;
+}
+
+const over = computed(() =>
+  MOCK_PREVIEW ? MOCK.isOver : props.isOver || isOverLimit.value
+);
 const isYearOver = computed(() => props.overKind === "year");
 const isMonthOver = computed(() => props.overKind === "month");
 const badgeIcon = computed(() => (isYearOver.value ? "🚨" : "⚠️"));
@@ -216,9 +501,8 @@ const badgeText = computed(() => {
   if (isMonthOver.value) return "月池已超";
   return "已超支";
 });
-const dailyLimitText = computed(() => formatFen(dailyLimitFen.value));
+
 const totalDailyLimitText = computed(() => formatFen(totalDailyLimitFen.value));
-const pendingRolloverText = computed(() => formatFen(pendingRolloverFen.value));
 const spentText = computed(() => formatFen(spentTodayFen.value));
 const leftText = computed(() => formatFen(leftTodayFen.value));
 // 未设限额时，悬浮面板展示"已用"金额；已设限额时展示"还可花"金额
@@ -239,45 +523,25 @@ const toggleAmountTip = () => {
   if (hudAmountTappable.value) showAmountTip.value = !showAmountTip.value;
 };
 
-// 限额说明气泡（固定限额 + 结余限额 = 总限额）
-const showLimitTip = ref(false);
-const limitTipTappable = computed(() => totalDailyLimitFen.value > 0);
-const toggleLimitTip = () => {
-  if (limitTipTappable.value) showLimitTip.value = !showLimitTip.value;
-};
-
-// 页面隐藏/卸载时自动收起气泡（用户离开当前页面）
+// 页面隐藏/卸载时自动收起金额气泡（用户离开当前页面）
 onHide(() => {
   showAmountTip.value = false;
-  showLimitTip.value = false;
 });
 onUnload(() => {
   showAmountTip.value = false;
-  showLimitTip.value = false;
+  clearTimeout(linkTimer);
 });
 
-const pct = computed(() => {
-  const limit = totalDailyLimitFen.value;
-  if (!limit || limit <= 0) return 0;
-  return Math.max(0, Math.min(leftTodayFen.value / limit, 1));
-});
 const spentPct = computed(() => {
   const limit = totalDailyLimitFen.value;
   if (!limit || limit <= 0) return 0;
   return Math.min(spentTodayFen.value / limit, 1);
 });
 // 月/年维度次级池进度条：日维度不显示；月维度展示本月池，年维度展示本年池
-// 维度配色：日=绿(主条)，月=青绿(teal)，年=青蓝(cyan)——同属冷色相邻色系，和谐且可快速区分
-const DIM_BAR_GRADIENT = {
-  month: "linear-gradient(90deg,#8fe9da,#16c0ad)",
-  year: "linear-gradient(90deg,#8fd9ee,#199ed1)",
-};
-const DIM_LABEL_COLOR = {
-  month: "#12a894",
-  year: "#1789b8",
-};
 const poolBar = computed(() => {
-  const dim = (state.settings && state.settings.limit_dim) || "day";
+  const dim = MOCK_PREVIEW
+    ? MOCK.limitDim
+    : (state.settings && state.settings.limit_dim) || "day";
   let poolFen = 0;
   let consumedFen = 0;
   let movedOutFen = 0;
@@ -310,95 +574,36 @@ const poolBar = computed(() => {
     poolText: formatFen(poolFen),
     consumedText: formatFen(consumedFen),
     movedOutText: movedOutFen > 0 ? formatFen(movedOutFen) : "",
-    gradient: DIM_BAR_GRADIENT[dim],
-    color: DIM_LABEL_COLOR[dim],
   };
 });
-const cardClass = computed(() =>
-  !over.value
-    ? "glass-hero"
-    : isYearOver.value
-    ? "glass-hero-alert alert-flash alert-year"
-    : "glass-hero-alert alert-flash"
-);
-
 // —— 进度条填充样式 ——
 // 进度极低时也要有最小可见长度，否则 1% 只剩一丝几乎看不见；
 // 0% 不给最小长度（保持空轨，表示还没开始花）。
-// 最小长度只取轨道的 ~10%（轨道约 244rpx），避免 1% 就跨出一大步。
-const BAR_MIN_WIDTH = "24rpx";
+// 最小长度兜底：小卡片填充层在进度极低时仍可见一丝颜色。
+const BAR_MIN_WIDTH = "16rpx";
 const OVER_GRADIENT = "linear-gradient(90deg,#ffb3b3,#ff6b6b)";
-const OK_GRADIENT = "linear-gradient(90deg,#89e59c,#25cc5d)";
+// 今日进度条：清透浅蓝→淡青绿渐变（右上 45°），0.5 透明度与池条同为轻盈档；超支仍走红色语义档
+const TODAY_GRADIENT =
+  "linear-gradient(to right top, rgba(214,237,251,0.5), rgba(204,234,251,0.5), rgba(195,230,252,0.5), rgba(184,227,252,0.5), rgba(174,224,252,0.5), rgba(167,224,251,0.5), rgba(159,224,250,0.5), rgba(152,224,248,0.5), rgba(150,227,243,0.5), rgba(151,230,236,0.5), rgba(156,232,229,0.5), rgba(163,234,221,0.5))";
+// 池进度条：清透粉紫渐变（右上 45°），浅粉→紫的柔和回流；整体 0.5 透明度与今日的浅蓝同为轻盈档
+const POOL_GRADIENT =
+  "linear-gradient(to right top, rgba(243,235,247,0.5), rgba(243,229,246,0.5), rgba(245,223,243,0.5), rgba(247,217,240,0.5), rgba(250,211,235,0.5), rgba(248,206,232,0.5), rgba(247,201,230,0.5), rgba(245,196,227,0.5), rgba(237,192,227,0.5), rgba(228,188,226,0.5), rgba(219,184,226,0.5), rgba(209,181,225,0.5))";
 const dayFillStyle = computed(() => {
   const pct = hasLimit.value ? spentPct.value : 0;
   return {
     width: hasLimit.value ? pct * 100 + "%" : null, // 未设限额(循环模式)交给 CSS 动画
     minWidth: hasLimit.value && pct > 0 ? BAR_MIN_WIDTH : undefined,
-    background: props.isOver ? OVER_GRADIENT : OK_GRADIENT,
+    background: over.value ? OVER_GRADIENT : TODAY_GRADIENT,
   };
 });
-const poolFillStyle = computed(() => ({
-  width: poolBar.value.pct * 100 + "%",
-  minWidth: poolBar.value.pct > 0 ? BAR_MIN_WIDTH : undefined,
-  background: poolBar.value.breached ? OVER_GRADIENT : poolBar.value.gradient,
-}));
-
-// —— 罐体 vs 悬浮面板：自适应布局 ——
-// 问题：面板宽度随金额位数在 260~400rpx 间动态变化，罐体固定 540rpx，二者必然重叠；
-//       固定定位下最严重时面板会盖住罐体约 78%，视觉失衡。
-// 策略：实测面板宽度 → 反算罐体 margin-left，使罐体尽量左移（最多出血 40rpx）；
-//       面板足够窄时则与面板保留 24rpx 间距。未测到时由 CSS 兜底定位。
-const JAR_W = 540; // 罐体宽度(rpx)，与 SavingsJar 一致
-const AREA_PAD_L = 16; // .jar-hud-area 的 padding-left(rpx)
-const HUD_GAP = 24; // 罐体与面板的目标间距(rpx)
-const JAR_MIN_LEFT = -40; // 罐体允许的最小左缘(rpx)，负值=允许少量出血
-
-const hudW = ref(0); // 面板实测宽度(rpx)
-const areaW = ref(0); // 容器实测宽度(rpx)
-
-const getWindowWidth = () => {
-  try {
-    const info = uni.getWindowInfo ? uni.getWindowInfo() : uni.getSystemInfoSync();
-    return (info && info.windowWidth) || 375;
-  } catch (e) {
-    return 375;
-  }
-};
-const pxToRpx = (px) => (px * 750) / getWindowWidth();
-
-// 实测容器与面板宽度（面板内容变化时会再次触发）
-const measureLayout = () => {
-  const inst = getCurrentInstance();
-  if (!inst || !inst.proxy) return;
-  uni
-    .createSelectorQuery()
-    .in(inst.proxy)
-    .select(".jar-hud-area")
-    .boundingClientRect((r) => {
-      if (r && r.width) areaW.value = pxToRpx(r.width);
-    })
-    .select(".panel-float")
-    .boundingClientRect((r) => {
-      if (r && r.width) hudW.value = pxToRpx(r.width);
-    })
-    .exec();
-};
-
-// 罐体左缘 = padL + (availW - JAR_W)/2 + marginLeft/2
-//   => marginLeft = 2 * (目标左缘 - padL - (availW - JAR_W)/2)
-const jarStyle = computed(() => {
-  if (!hudW.value || !areaW.value) return {}; // 未测到：用 CSS 兜底
-  const panelLeft = areaW.value - hudW.value; // 面板左缘（相对容器）
-  const left = Math.max(JAR_MIN_LEFT, panelLeft - HUD_GAP - JAR_W);
-  const margin = 2 * (left - AREA_PAD_L - (areaW.value - AREA_PAD_L - JAR_W) / 2);
-  return { marginLeft: `${Math.round(margin)}rpx` };
+const poolFillStyle = computed(() => {
+  const pct = poolBar.value.show ? poolBar.value.pct : 0;
+  return {
+    width: pct * 100 + "%",
+    minWidth: pct > 0 ? BAR_MIN_WIDTH : undefined,
+    background: poolBar.value.breached ? OVER_GRADIENT : POOL_GRADIENT,
+  };
 });
-
-onMounted(() => nextTick(measureLayout));
-// 面板宽度由这些内容决定 → 变化后重新测量
-watch([hudAmount, hudLabel, poolBar, showAmountTip, showLimitTip], () =>
-  nextTick(measureLayout)
-);
 
 const goLogin = (redirect) =>
   uni.navigateTo({
@@ -414,6 +619,17 @@ const goLimitSetting = () => {
   }
   uni.navigateTo({ url: "/pages/limit-setting/limit-setting" });
 };
+
+// 左侧文案 / 右侧动画整块点击 → 记账页（与 BillList 的记一笔保持同一门禁）
+const goAddRecord = () => {
+  // 下拉展开预览时抑制点击跳转
+  if (suppressGoAdd || previewVisible.value) return;
+  if (!checkLoggedIn()) {
+    goLogin("/pages/add-record/add-record");
+    return;
+  }
+  uni.navigateTo({ url: "/pages/add-record/add-record" });
+};
 </script>
 
 <style lang="scss" scoped>
@@ -422,10 +638,19 @@ const goLimitSetting = () => {
   // 注入主题 CSS 变量，使组件内可直接使用 var(--g5) 等
   @include sj-theme-css-vars;
 
-  margin: 32rpx 32rpx 0;
-  padding: 36rpx 28rpx 32rpx;
+  margin: 0;
   position: relative;
   overflow: hidden;
+  // background: #ffffff;
+
+  // 有今日记录时横幅轮播要出血到屏幕左右边缘：放开裁切，并隐藏会跟着溢出的光晕
+  &.is-banner {
+    overflow: visible;
+
+    .bg-glow {
+      display: none;
+    }
+  }
 
   // 局部 scss 变量：把超支色与品牌色统一定义，便于复用
   $brand: var(--g5);
@@ -454,11 +679,6 @@ const goLimitSetting = () => {
     }
   }
 
-  // 年池突破：整卡加一圈红色描边光晕，比月维度更醒目
-  &.alert-year {
-    box-shadow: 0 0 0 2rpx rgba(255, 59, 59, 0.28), 0 18rpx 60rpx rgba(255, 59, 59, 0.2);
-  }
-
   .gauge-header {
     display: flex;
     align-items: center;
@@ -483,7 +703,7 @@ const goLimitSetting = () => {
     gap: 8rpx;
     // background: $ink-muted;
     border-radius: 20rpx;
-    padding: 8rpx 20rpx;
+    padding: 8rpx 0 8rpx 20rpx;
     cursor: pointer;
 
     &-icon {
@@ -577,308 +797,395 @@ const goLimitSetting = () => {
     }
   }
 
-  /* 罐体 + HUD */
+  /* 罐体 + HUD：一排小卡片在上，下方为左文案 + 右动画两列 */
   .jar-hud-area {
     position: relative;
     display: flex;
-    justify-content: center;
-    align-items: flex-end;
-    min-height: 387rpx;
-    padding-left: 16rpx;
+    flex-direction: column;
+    align-items: center;
   }
+  /* 左文案 + 右动画：整块点击进入记账 */
+  // 两列共用同一边长：左列高度 = 右侧动画边长，上下边缘严格对齐
+  $jar-side: 240rpx;
+
   .jar-wrapper {
     position: relative;
     z-index: 1;
-    // 兜底定位（= 面板最宽 400rpx 时自适应算出的值）：罐体左缘 -40rpx
-    // 实测面板宽度后由 jarStyle 动态覆盖
-    margin-left: -186rpx;
-  }
-  .jar-limit-text {
-    margin-top: 4rpx;
-    font-size: 20rpx;
-    color: $ink-muted;
-    text-align: center;
-    display: block;
-  }
+    // 上移让图片顶部压到 HUD 卡片下方，形成层叠覆盖
+    margin-top: -32rpx;
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    width: 100%;
+    gap: 8rpx;
+    // 整块内边距：让左文案与右动画都不贴卡片边缘（按需调）
+    padding: 8rpx 24rpx;
+    box-sizing: border-box;
+    cursor: pointer;
 
-  .panel-float {
-    position: absolute;
-    right: 0;
-    bottom: 72rpx;
-    z-index: 10;
-    min-width: 260rpx;
-    width: auto;
-    max-width: 400rpx;
-    padding: 20rpx 22rpx 16rpx;
-    border-radius: 36rpx;
-    // 更透的毛玻璃：顶部更亮、底部更透的雾感渐变
-    background: linear-gradient(
-      160deg,
-      rgba(255, 255, 255, 0.62) 0%,
-      rgba(255, 255, 255, 0.42) 100%
-    );
-    // 强模糊 + 提升饱和，使背后色彩透出更润
-    backdrop-filter: blur(30px) saturate(160%);
-    -webkit-backdrop-filter: blur(30px) saturate(160%);
-    border: 2rpx solid rgba(255, 255, 255, 0.55);
-    // 柔和外发光 + 顶部内高光，强化玻璃边缘
-    box-shadow: 0 16rpx 56rpx rgba(37, 204, 93, 0.16), 0 4rpx 12rpx rgba(0, 0, 0, 0.06),
-      inset 0 1.5rpx 0 rgba(255, 255, 255, 0.9), inset 0 -1rpx 0 rgba(255, 255, 255, 0.25);
-    outline-offset: -1;
-    animation: panel-float-kf 4.5s ease-in-out infinite;
-
-    .hud-inner {
-      position: relative;
-      .hud-label {
-        font-size: 20rpx;
-        color: $ink-muted;
-        font-weight: 500;
-        margin-bottom: 4rpx;
-        display: block;
-      }
-      .hud-amount {
-        font-size: 60rpx;
-        font-weight: 900;
-        color: $brand;
-        letter-spacing: -3rpx;
-        line-height: 1.1;
-        // 超长金额允许换行，不省略、不截断
-        word-break: break-all;
-
-        &.over-amount {
-          color: $over;
-        }
-        &.tappable {
-          cursor: pointer;
-          position: relative;
-        }
-      }
-      // 完整金额气泡（点击金额弹出，定位在金额上方，无遮罩、小尺寸）
-      .amount-tip {
-        position: absolute;
-        left: 22rpx;
-        bottom: 100%;
-        margin-bottom: 12rpx;
-        z-index: 30;
-        padding: 12rpx 22rpx;
-        border-radius: 18rpx;
-        display: inline-flex;
-        align-items: center;
-        background: rgba(245, 255, 247, 0.92);
-        animation: tip-pop-kf 0.3s cubic-bezier(0.22, 1, 0.36, 1);
-        border: 2rpx solid rgba(140, 233, 155, 0.7);
-        box-shadow: 0 0 16rpx rgba(140, 233, 155, 0.35);
-        backdrop-filter: blur(12px) saturate(160%);
-        -webkit-backdrop-filter: blur(12px) saturate(160%);
-
-        &-value {
-          font-size: 30rpx;
-          font-weight: 900;
-          color: var(--g7);
-          letter-spacing: -1rpx;
-          word-break: break-all;
-          white-space: nowrap;
-        }
-      }
-      // 限额说明气泡（点击“已用·限额”一行弹出，展示 固定+结余=总限额）
-      .limit-tip {
-        position: absolute;
-        left: 22rpx;
-        bottom: 56rpx;
-        z-index: 30;
-        padding: 14rpx 22rpx;
-        border-radius: 18rpx;
-        display: flex;
-        flex-direction: column;
-        gap: 6rpx;
-        min-width: 240rpx;
-        max-width: 460rpx;
-        background: rgba(245, 255, 247, 0.95);
-        animation: tip-pop-kf 0.3s cubic-bezier(0.22, 1, 0.36, 1);
-        border: 2rpx solid rgba(140, 233, 155, 0.7);
-        box-shadow: 0 0 16rpx rgba(140, 233, 155, 0.35);
-        backdrop-filter: blur(12px) saturate(160%);
-        -webkit-backdrop-filter: blur(12px) saturate(160%);
-
-        &-row {
-          font-size: 26rpx;
-          font-weight: 600;
-          color: var(--ink3);
-          white-space: nowrap;
-        }
-        &-total {
-          font-size: 28rpx;
-          font-weight: 900;
-          color: var(--g7);
-        }
-        &-divider {
-          height: 2rpx;
-          background: rgba(140, 233, 155, 0.5);
-          margin: 2rpx 0;
-        }
-      }
-      @keyframes tip-fade-kf {
-        from {
-          opacity: 0;
-        }
-        to {
-          opacity: 1;
-        }
-      }
-      @keyframes tip-pop-kf {
-        from {
-          opacity: 0;
-          transform: translateY(36rpx) scale(0.92);
-        }
-        to {
-          opacity: 1;
-          transform: translateY(0) scale(1);
-        }
-      }
-      @keyframes premiumGradient {
-        0% {
-          background-position: 0% 50%;
-        }
-        50% {
-          background-position: 100% 50%;
-        }
-        100% {
-          background-position: 0% 50%;
-        }
-      }
-      .hud-spent {
-        font-size: 21rpx;
-        color: $ink-sub;
-        font-weight: 500;
-        display: block;
-        margin-bottom: 16rpx;
-      }
-      // —— 统一进度条：名称 | 细轨道 + 粗填充 | 百分比 ——
-      .gauge-row {
-        display: flex;
-        align-items: center;
-        gap: 0rpx;
-        margin-top: 20rpx;
-
-        // 左：名称（定宽，保证多条进度条对齐）
-        .gauge-row-name {
-          flex-shrink: 0;
-          width: 56rpx;
-          font-size: 24rpx;
-          font-weight: 700;
-          color: $ink-sub;
-        }
-        // 中：总轨道（细）
-        .gauge-track {
-          position: relative;
-          flex: 1;
-          // 最小长度：迫使悬浮面板撑到 max-width(400rpx)，
-          // 这样轨道恒为 400-44(面板padding)-56(名称)-56(百分比)=244rpx，不再随金额长短变化
-          min-width: 244rpx;
-          height: 16rpx;
-          border-radius: 999rpx;
-          background: rgba(var(--brand-rgb), 0.14);
-
-          // 已完成部分：略粗于轨道突出显示（比轨道高 8rpx，垂直居中）
-          .gauge-fill {
-            position: absolute;
-            left: 0;
-            top: 50%;
-            margin-top: -12rpx;
-            height: 24rpx;
-            border-radius: 999rpx;
-            transition: width 0.8s cubic-bezier(0.34, 1.2, 0.64, 1);
-          }
-        }
-        // 右：百分比（定宽右对齐）
-        .gauge-row-pct {
-          flex-shrink: 0;
-          width: 56rpx;
-          text-align: right;
-          font-size: 24rpx;
-          font-weight: 800;
-          color: $brand;
-        }
-        // 超限：轨道与百分比转红
-        &.is-over {
-          .gauge-track {
-            background: rgba(255, 107, 107, 0.14);
-          }
-          .gauge-row-pct {
-            color: #ff6b6b;
-          }
-        }
-      }
-      // 明细脚注（与轨道左缘对齐）
-      .gauge-row-note {
-        display: block;
-        margin: 14rpx 0 0 0rpx;
-        font-size: 22rpx;
-        color: $ink-sub;
-        font-weight: 500;
-      }
-
-      // 未设限额：进度条循环跑动（0%→100%，单次 10s，无限重复）
-      .gauge-track.loop-bar {
-        // 呼吸光晕：整条轨道随跑动节奏轻微发光
-        animation: bar-glow-kf 10s ease-in-out infinite;
-        will-change: box-shadow;
-
-        .gauge-fill {
-          transition: none;
-          width: 0;
-          // 与进度态一致(24rpx)，明显粗于 16rpx 总轨道
-          height: 24rpx;
-          margin-top: -12rpx;
-          // 连续顺滑流动（ease-in-out 首尾柔和、中段匀速）
-          animation: bar-loop-kf 10s ease-in-out infinite;
-          will-change: width, transform;
-          transform-origin: left center;
-          // 液态形变：沿 x 轴轻微拉伸回弹，像被拉动的液柱
-          animation-composition: add;
-        }
-      }
-      // 连续顺滑流动：单条缓动 0%→100%，无分段停顿
-      @keyframes bar-loop-kf {
-        0% {
-          width: 0%;
-          transform: scaleX(1);
-        }
-        100% {
-          width: 100%;
-          transform: scaleX(1);
-        }
-      }
-
-      // 呼吸光晕：轨道外发光强弱循环
-      @keyframes bar-glow-kf {
-        0%,
-        100% {
-          box-shadow: 0 0 0 0 rgba(var(--brand-rgb), 0);
-        }
-        50% {
-          box-shadow: 0 0 16rpx 2rpx rgba(var(--brand-rgb), 0.28);
-        }
-      }
+    &--hover {
+      opacity: 0.86;
     }
   }
-
-  /* 悬浮面板弹跳动画 */
-  @keyframes panel-float-kf {
-    0% {
-      transform: rotate(2.5deg) translateY(0);
+  .jar-copy {
+    flex: 1;
+    min-width: 0;
+    height: calc($jar-side - 16rpx);
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    // justify-content: center;
+    margin-top: 20rpx;
+  }
+  .jar-brand {
+    display: flex;
+    align-items: center;
+    gap: 10rpx;
+  }
+  .jar-brand-logo {
+    flex: 0 0 80rpx;
+    width: 80rpx;
+    height: 80rpx;
+  }
+  .jar-brand-cn {
+    font-size: 32rpx;
+    font-weight: 700;
+    color: $ink-title;
+  }
+  .jar-lead {
+    font-size: 40rpx;
+    font-weight: 700;
+    line-height: 1.45;
+    color: $ink-title;
+  }
+  .jar-slogan {
+    max-width: 100%;
+    font-size: 24rpx;
+    line-height: 1.45;
+    color: var(--ink3);
+    margin-top: 16rpx;
+  }
+  .jar-anim {
+    flex: 0 0 $jar-side;
+    width: $jar-side;
+    height: $jar-side;
+  }
+  // 横幅原图 800x360，按 750rpx 满屏宽等比换算约 338rpx 高
+  $banner-h: 338rpx;
+  /* 测试：有今日记录时独占品牌区，分类横幅按 750rpx 满屏宽通栏轮播 */
+  .jar-today {
+    // 负 margin 抵消卡片外层 36rpx + jar-wrapper 内边距 24rpx，左边缘对齐屏幕 0
+    flex: 0 0 750rpx;
+    width: 750rpx;
+    height: $banner-h;
+    margin-left: -60rpx;
+  }
+  .jar-today-slide {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    height: 100%;
+  }
+  /* 成品 3D 图：88% 宽居中显示，设计已合成底图+主体+投影 */
+  .jar-today-icon {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    width: 88%;
+    height: auto;
+  }
+  .jar-bubble {
+    position: absolute;
+    z-index: 3;
+    min-width: 96rpx;
+    padding: 10rpx 18rpx;
+    border: 2rpx solid rgba(255, 255, 255, 0.62);
+    border-radius: 999rpx;
+    background: linear-gradient(
+      135deg,
+      rgba(255, 255, 255, 0.5),
+      rgba(255, 255, 255, 0.16) 55%,
+      rgba(116, 208, 255, 0.42)
+    );
+    backdrop-filter: blur(18rpx) saturate(180%);
+    -webkit-backdrop-filter: blur(18rpx) saturate(180%);
+    box-shadow: inset 0 2rpx 3rpx rgba(255, 255, 255, 0.9),
+      inset 0 -3rpx 6rpx rgba(255, 255, 255, 0.22), 0 10rpx 30rpx rgba(31, 41, 55, 0.24),
+      0 0 20rpx rgba(116, 208, 255, 0.45);
+    text-align: center;
+    animation: jar-bubble-float 2.6s ease-in-out infinite;
+  }
+  .jar-bubble-amt {
+    position: relative;
+    z-index: 1;
+    color: #ffffff;
+    font-size: 26rpx;
+    font-weight: 700;
+    line-height: 1.2;
+    text-shadow: 0 2rpx 10rpx rgba(31, 41, 55, 0.55), 0 0 2rpx rgba(31, 41, 55, 0.35);
+  }
+  @keyframes jar-bubble-float {
+    0%,
+    100% {
+      transform: translateY(0);
     }
     50% {
-      transform: rotate(2.5deg) translateY(-6rpx);
-    }
-    100% {
-      transform: rotate(2.5deg) translateY(0);
+      transform: translateY(-10rpx);
     }
   }
 
-  /* 今日消费 */
+  /* 一排小卡片：整行撑满卡片内容区（左右与导航栏 36rpx 边距对齐） */
+  .hud-row {
+    position: relative;
+    z-index: 10;
+    display: flex;
+    align-items: stretch;
+    gap: 12rpx;
+    width: 100%;
+    // 与下方「左文案 + 右动画」的间距：调大则整块下移（两列始终一起动、保持对齐）
+    margin-bottom: 36rpx;
+  }
+
+  .mini-card {
+    position: relative;
+    flex: 1;
+    min-width: 0;
+    // 不能用 overflow:hidden：金额/限额气泡绝对定位在卡片外下方，会被裁掉
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 18rpx 10rpx 16rpx;
+    border-radius: 26rpx;
+    border: 0;
+    /* 今日卡液态玻璃：折射环/高光/色散/描边全部对齐今日填充的浅蓝→淡青绿色域
+       (#d6edfb→#a3eadd)，玻璃与填充同色系；池卡由 &--pool 覆盖成粉紫系 */
+    background-image: radial-gradient(
+        ellipse at 50% 50%,
+        transparent 55%,
+        rgba(255, 255, 255, 0.08) 72%,
+        rgba(255, 255, 255, 0.4) 87%,
+        rgba(167, 224, 251, 0.32) 93%,
+        rgba(163, 234, 221, 0.24) 97%,
+        rgba(255, 255, 255, 0.55) 100%
+      ),
+      radial-gradient(circle at 8% 10%, rgba(255, 255, 255, 0.5), transparent 50%),
+      radial-gradient(circle at 92% 90%, rgba(150, 227, 243, 0.3), transparent 55%),
+      linear-gradient(
+        135deg,
+        rgba(255, 255, 255, 0.1),
+        rgba(255, 255, 255, 0.02) 55%,
+        rgba(214, 237, 251, 0.1)
+      );
+    backdrop-filter: blur(2rpx) saturate(170%) contrast(1.06) brightness(1.02);
+    -webkit-backdrop-filter: blur(2rpx) saturate(170%) contrast(1.06) brightness(1.02);
+    box-shadow:
+      /* 抛光棱：一圈细亮边 */ inset 0 0 0 2rpx rgba(255, 255, 255, 0.6),
+      /* 边缘深度：上/左亮、下/右略暗 */ inset 0 3rpx 4rpx rgba(255, 255, 255, 0.85),
+      inset 3rpx 0 5rpx rgba(255, 255, 255, 0.5),
+      inset 0 -3rpx 6rpx rgba(96, 158, 166, 0.2),
+      inset -3rpx 0 6rpx rgba(96, 158, 166, 0.16),
+      /* 色散：浅蓝↔淡青绿错开 */ inset 2rpx 0 4rpx rgba(163, 234, 221, 0.22),
+      inset -2rpx 0 4rpx rgba(214, 237, 251, 0.26),
+      /* 短/长散射 */ inset 0 0 12rpx rgba(255, 255, 255, 0.32),
+      inset 0 0 34rpx rgba(255, 255, 255, 0.14);
+    outline: 2rpx solid rgba(167, 224, 251, 0.3);
+    outline-offset: -1rpx;
+
+    /* 池卡专用：玻璃的折射环/高光/色散/描边全部换成粉紫系，
+       与池进度条填充 (#f3ebf7→#d1b5e1) 同色域；今日卡是浅蓝→青绿玻璃配同款填充 */
+    &--pool {
+      background-image: radial-gradient(
+          ellipse at 50% 50%,
+          transparent 55%,
+          rgba(255, 255, 255, 0.08) 72%,
+          rgba(255, 255, 255, 0.4) 87%,
+          rgba(209, 181, 225, 0.32) 93%,
+          rgba(228, 188, 226, 0.24) 97%,
+          rgba(255, 255, 255, 0.55) 100%
+        ),
+        radial-gradient(circle at 8% 10%, rgba(255, 255, 255, 0.5), transparent 50%),
+        radial-gradient(circle at 92% 90%, rgba(247, 201, 230, 0.3), transparent 55%),
+        linear-gradient(
+          135deg,
+          rgba(255, 255, 255, 0.1),
+          rgba(255, 255, 255, 0.02) 55%,
+          rgba(209, 181, 225, 0.1)
+        );
+      box-shadow: inset 0 0 0 2rpx rgba(255, 255, 255, 0.6),
+        inset 0 3rpx 4rpx rgba(255, 255, 255, 0.85),
+        inset 3rpx 0 5rpx rgba(255, 255, 255, 0.5),
+        inset 0 -3rpx 6rpx rgba(148, 106, 166, 0.2),
+        inset -3rpx 0 6rpx rgba(148, 106, 166, 0.16),
+        inset 2rpx 0 4rpx rgba(209, 181, 225, 0.22),
+        inset -2rpx 0 4rpx rgba(247, 201, 230, 0.26),
+        inset 0 0 12rpx rgba(255, 255, 255, 0.32),
+        inset 0 0 34rpx rgba(255, 255, 255, 0.14);
+      outline-color: rgba(209, 181, 225, 0.3);
+    }
+
+    &.is-over {
+      outline-color: rgba(255, 107, 107, 0.3);
+      .mini-amount,
+      .mini-pct {
+        color: $over;
+      }
+    }
+  }
+
+  /* 横向填充层：宽度 = 进度百分比，从左往右铺满卡片 */
+  .mini-fill {
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    z-index: 0;
+    border-radius: 26rpx;
+    opacity: 0.62; // 太低会让浅蓝渐变几乎看不见
+    transition: width 0.8s cubic-bezier(0.34, 1.2, 0.64, 1);
+  }
+  /* 未设限额：填充循环跑动 */
+  .mini-fill.loop-fill {
+    transition: none;
+    width: 0;
+    animation: bar-loop-kf 10s ease-in-out infinite;
+    will-change: width;
+  }
+
+  .mini-body,
+  .mini-label,
+  .mini-amount,
+  .mini-name,
+  .mini-pct,
+  .mini-sub {
+    position: relative;
+    z-index: 1;
+  }
+  .mini-body {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    width: 100%;
+  }
+  .mini-label {
+    font-size: 20rpx;
+    color: $ink-muted;
+    font-weight: 600;
+    display: block;
+  }
+  .mini-amount {
+    font-size: 38rpx;
+    font-weight: 900;
+    color: var(--ink2);
+    letter-spacing: -1rpx;
+    line-height: 1.2;
+    word-break: break-all;
+    display: block;
+    margin: 2rpx 0 4rpx;
+    &.tappable {
+      cursor: pointer;
+    }
+  }
+  .mini-name {
+    font-size: 20rpx;
+    color: $ink-sub;
+    font-weight: 700;
+    display: block;
+  }
+  .mini-pct {
+    font-size: 34rpx;
+    font-weight: 900;
+    color: var(--ink2);
+    line-height: 1.25;
+    display: block;
+  }
+  .mini-sub {
+    font-size: 20rpx;
+    color: $ink-sub;
+    font-weight: 500;
+    /* 金额信息完整展示：flex 换行，两段金额各作整体居中，一行放不下自动折到下一行 */
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: center;
+    gap: 0 6rpx;
+    width: 100%;
+    letter-spacing: 0.2rpx;
+    line-height: 1.35;
+    .mini-sub-seg {
+      /* 一段（已用 ¥X / 额度 ¥Y）作为整体，数字不会被拆到两行 */
+      white-space: nowrap;
+    }
+    &.tappable {
+      cursor: pointer;
+    }
+    &--muted {
+      opacity: 0.7;
+    }
+  }
+
+  /* 气泡：向下弹到动画区域，避开卡片顶部被裁 */
+  .amount-tip {
+    position: absolute;
+    left: 0;
+    top: 100%;
+    margin-top: 12rpx;
+    z-index: 30;
+    padding: 12rpx 22rpx;
+    border-radius: 18rpx;
+    display: inline-flex;
+    align-items: center;
+    background: rgba(245, 255, 247, 0.92);
+    animation: tip-pop-kf 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+    border: 2rpx solid rgba(140, 233, 155, 0.7);
+    box-shadow: 0 0 16rpx rgba(140, 233, 155, 0.35);
+    backdrop-filter: blur(12px) saturate(160%);
+    -webkit-backdrop-filter: blur(12px) saturate(160%);
+
+    &-value {
+      font-size: 30rpx;
+      font-weight: 900;
+      color: var(--g7);
+      letter-spacing: -1rpx;
+      word-break: break-all;
+      white-space: nowrap;
+    }
+  }
+
+  @keyframes tip-pop-kf {
+    from {
+      opacity: 0;
+      transform: translateY(-16rpx) scale(0.92);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+  }
+  @keyframes bar-loop-kf {
+    0% {
+      width: 0%;
+    }
+    100% {
+      width: 100%;
+    }
+  }
+
+  /* 今日消费：外框只负责上移压住轮播，自身无背景、宽度满屏 */
   .stats-panel {
-    margin-top: 24rpx;
+    position: relative;
+    z-index: 5;
+    margin: -56rpx -56rpx 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
   }
   .stats-title {
     font-size: 22rpx;
@@ -887,39 +1194,150 @@ const goLimitSetting = () => {
     display: block;
     margin-bottom: 16rpx;
   }
-  .stats-chips {
-    display: flex;
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    gap: 12rpx;
-    -webkit-overflow-scrolling: touch;
+  .stats-cats {
+    width: 100%;
+    white-space: nowrap;
+    padding: 8rpx 32rpx;
+    background: transparent;
   }
-  .stat-chip {
+  .stats-cat-card {
+    display: inline-flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 20rpx;
+    width: 260rpx;
+    height: 92rpx;
+    margin-right: 16rpx;
+    padding: 14rpx 16rpx;
+    border: 2rpx solid rgba(255, 255, 255, 0.62);
+    border-radius: 24rpx;
+    background: linear-gradient(
+      135deg,
+      rgba(255, 255, 255, 0.5),
+      rgba(255, 255, 255, 0.16) 55%,
+      rgba(116, 208, 255, 0.3)
+    );
+    backdrop-filter: blur(18rpx) saturate(180%);
+    -webkit-backdrop-filter: blur(18rpx) saturate(180%);
+    box-shadow: inset 0 2rpx 3rpx rgba(255, 255, 255, 0.9),
+      inset 0 -3rpx 6rpx rgba(255, 255, 255, 0.22);
+    box-sizing: border-box;
+    opacity: 0.72;
+    vertical-align: middle;
+    transition: opacity 0.25s ease, border-color 0.25s ease;
+  }
+  .stats-cat-card:last-child {
+    margin-right: 0;
+  }
+  .stats-cat-card--active {
+    opacity: 1;
+    border-color: rgba(255, 255, 255, 0.98);
+    background: linear-gradient(
+      135deg,
+      rgba(255, 255, 255, 0.72),
+      rgba(255, 255, 255, 0.4) 55%,
+      rgba(184, 212, 247, 0.5)
+    );
+    box-shadow: inset 0 2rpx 4rpx rgba(255, 255, 255, 0.95),
+      inset 0 0 14rpx rgba(255, 255, 255, 0.65);
+  }
+  .stats-cat-img {
+    /* 图标必须 ≤ 卡片内容高（92rpx − 上下 padding 14×2 = 64rpx），否则溢出裁切 */
+    flex: 0 0 64rpx;
+    width: 64rpx;
+    height: 64rpx;
+    border-radius: 14rpx;
+  }
+  .stats-cat-img--ph {
     display: flex;
     align-items: center;
-    flex-shrink: 0;
-    gap: 6rpx;
-    padding: 8rpx 18rpx;
-    border-radius: 40rpx;
-    font-size: 22rpx;
-    font-weight: 600;
-    color: $ink-title;
-    white-space: nowrap;
+    justify-content: center;
+    color: $sj-g7;
+    flex: 0 0 64rpx;
+    width: 64rpx;
+    height: 64rpx;
+    font-size: 30rpx;
+    font-weight: 700;
   }
-  .stats-total {
-    margin-top: 16rpx;
-    margin-bottom: 8rpx;
-    font-size: 22rpx;
-    color: $ink-muted;
-    display: block;
+  .stats-cat-info {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    align-items: flex-start;
+    min-width: 0;
+  }
+  .stats-cat-name {
+    max-width: 100%;
+    color: $ink-title;
+    font-size: 24rpx;
+    font-weight: 600;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .stats-cat-amount {
+    margin-top: 6rpx;
+    color: $sj-g6;
+    font-size: 26rpx;
+    font-weight: 700;
+  }
+  .stats-cat-card--over .stats-cat-amount {
+    color: $over;
+  }
 
-    .strong {
-      font-weight: 700;
-      color: $ink-title;
-    }
-    .over-total {
-      color: $over;
-    }
+  /* 全屏大图预览：下拉展开、上滑/点击收起 */
+  .preview-mask {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 9999;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    background: rgba(8, 20, 36, 0.86);
+    backdrop-filter: blur(20rpx);
+    -webkit-backdrop-filter: blur(20rpx);
+  }
+  .preview-stage {
+    position: relative;
+    width: 100%;
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .preview-image {
+    width: 100%;
+    height: 100%;
+  }
+  .preview-bubble {
+    z-index: 2;
+  }
+  .preview-caption {
+    width: 100%;
+    padding: 40rpx 32rpx calc(40rpx + env(safe-area-inset-bottom));
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8rpx;
+  }
+  .preview-caption-name {
+    font-size: 30rpx;
+    font-weight: 700;
+    color: #ffffff;
+  }
+  .preview-caption-amount {
+    font-size: 48rpx;
+    font-weight: 900;
+    color: #ffffff;
+  }
+  .preview-caption-tip {
+    margin-top: 12rpx;
+    font-size: 22rpx;
+    color: rgba(255, 255, 255, 0.6);
   }
 }
 </style>
