@@ -1,8 +1,7 @@
 <template>
   <view class="detail-page" data-cmp="LedgerDetail" :style="pageStyle">
-    <view class="topbar">
-      <view class="topbar-left">
-        <view class="back-btn" @click="goBack"><text>←</text></view>
+    <PageHeader fixed @back="goBack">
+      <template #back-after>
         <!-- 收藏：置于返回键右侧；微信小程序不支持页面内联 svg，改用 <image> 引入静态 .svg 文件 -->
         <view
           class="fav-tooltip"
@@ -27,8 +26,8 @@
             />
           </view>
         </view>
-      </view>
-    </view>
+      </template>
+    </PageHeader>
 
     <!-- 顶部 4:3 封面横幅：fixed 固定、顶到屏幕最顶部，不参与页面滚动 -->
     <view class="cover-banner">
@@ -388,6 +387,7 @@ import { ref, reactive, computed, onMounted } from "vue";
 import { onShow as uniOnShow } from "@dcloudio/uni-app";
 import { useUserStore, setFavoriteLedgerAction } from "@/stores/user.js";
 import { requireLogin } from '@/utils/guard.js';
+import PageHeader from "@/components/PageHeader.vue";
 import BaseModal from "@/components/BaseModal.vue";
 import {
   updateLedger as apiUpdateLedger,
@@ -944,140 +944,97 @@ const goBack = () => uni.navigateBack();
   box-sizing: border-box;
 }
 
-.topbar {
-  position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-  z-index: 20;
+/* 收藏按钮（image 引入静态 svg，规避微信小程序内联 svg 不支持）：置于返回键右侧 */
+.fav-tooltip {
+  position: relative;
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  padding: 88rpx 32rpx 20rpx;
-
-  /* 左侧分组：返回键 + 收藏按钮并排，避免收藏被 space-between 推到右上角胶囊下方被遮挡 */
-  .topbar-left {
-    display: flex;
-    align-items: center;
-  }
-
-  .topbar-title {
-    font-size: 34rpx;
-    font-weight: 700;
-    color: var(--ink);
-  }
-
-  .back-btn,
-  .edit-btn {
-    width: 72rpx;
-    height: 72rpx;
-    border-radius: 50%;
-    background: var(--white-75);
-    @include sj-flex-center;
-    cursor: pointer;
-    font-size: 32rpx;
-  }
-
-  .back-btn {
-    color: var(--ink3);
-  }
-
-  /* 收藏按钮（image 引入静态 svg，规避微信小程序内联 svg 不支持）：置于返回键右侧 */
-  .fav-tooltip {
-    position: relative;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 72rpx;
-    height: 72rpx;
-    margin-left: 16rpx;
-    --cl: #ff5c8a;
-    --bg: var(--white-75);
-    --sizer: 44rpx;
-    cursor: pointer;
-    transition: all 0.2s;
-  }
-
-  .fav-trigger {
-    position: relative;
-    background: var(--bg);
-    border-radius: 50%;
-    width: 72rpx;
-    height: 72rpx;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    border: 1rpx solid transparent;
-    box-shadow: rgba(95, 95, 115, 0.25) 0 2rpx 5rpx -1rpx,
-      rgba(255, 255, 255, 0.3) 0 1rpx 3rpx -1rpx;
-    transition: border-color 0.35s ease;
-  }
-
-  /* 收藏后 / 取消动画期间：背景圆边框保持粉色 */
-  .fav-tooltip.faved .fav-trigger,
-  .fav-tooltip.leaving .fav-trigger {
-    border-color: #ff5c8a;
-  }
-
-  /* 收藏或取消瞬间：一圈粉色边框绕圆旋转一周后淡出 */
-  .fav-tooltip.entering .fav-trigger::after,
-  .fav-tooltip.leaving .fav-trigger::after {
-    content: "";
-    position: absolute;
-    top: -6rpx;
-    right: -6rpx;
-    bottom: -6rpx;
-    left: -6rpx;
-    border-radius: 50%;
-    border: 3rpx solid transparent;
-    border-top-color: #ff5c8a;
-    border-right-color: #ff5c8a;
-    animation: favRing 0.7s ease-in-out forwards;
-  }
-
-  @keyframes favRing {
-    from {
-      transform: rotate(0deg);
-      opacity: 1;
-    }
-    to {
-      transform: rotate(360deg);
-      opacity: 0;
-    }
-  }
-
-  .fav-heart {
-    width: 44rpx;
-    height: 44rpx;
-    transition: all 0.2s ease;
-  }
-
-  /* 未收藏：显示描边爱心；收藏后：淡出描边、淡入实心 */
-  .fav-heart-outline {
-    display: block;
-  }
-
-  .fav-tooltip.faved .fav-heart-outline,
-  .fav-tooltip.leaving .fav-heart-outline {
-    display: none;
-  }
-
-  .fav-heart-filled {
-    display: none;
-  }
-
-  .fav-tooltip.faved .fav-heart-filled,
-  .fav-tooltip.leaving .fav-heart-filled {
-    display: block;
-  }
-
-  /* 对勾圆环与文字已移除：点击收藏后只显示填充的粉色爱心 + 旋转的粉色边框圈 */
+  justify-content: center;
+  width: 72rpx;
+  height: 72rpx;
+  margin-left: 16rpx;
+  --cl: #ff5c8a;
+  --bg: var(--white-75);
+  --sizer: 44rpx;
+  cursor: pointer;
+  transition: all 0.2s;
 }
 
-.edit-btn.disabled {
-  opacity: 0.4;
-  cursor: default;
+.fav-trigger {
+  position: relative;
+  background: var(--bg);
+  border-radius: 50%;
+  width: 72rpx;
+  height: 72rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1rpx solid transparent;
+  box-shadow: rgba(95, 95, 115, 0.25) 0 2rpx 5rpx -1rpx,
+    rgba(255, 255, 255, 0.3) 0 1rpx 3rpx -1rpx;
+  transition: border-color 0.35s ease;
 }
+
+/* 收藏后 / 取消动画期间：背景圆边框保持粉色 */
+.fav-tooltip.faved .fav-trigger,
+.fav-tooltip.leaving .fav-trigger {
+  border-color: #ff5c8a;
+}
+
+/* 收藏或取消瞬间：一圈粉色边框绕圆旋转一周后淡出 */
+.fav-tooltip.entering .fav-trigger::after,
+.fav-tooltip.leaving .fav-trigger::after {
+  content: "";
+  position: absolute;
+  top: -6rpx;
+  right: -6rpx;
+  bottom: -6rpx;
+  left: -6rpx;
+  border-radius: 50%;
+  border: 3rpx solid transparent;
+  border-top-color: #ff5c8a;
+  border-right-color: #ff5c8a;
+  animation: favRing 0.7s ease-in-out forwards;
+}
+
+@keyframes favRing {
+  from {
+    transform: rotate(0deg);
+    opacity: 1;
+  }
+  to {
+    transform: rotate(360deg);
+    opacity: 0;
+  }
+}
+
+.fav-heart {
+  width: 44rpx;
+  height: 44rpx;
+  transition: all 0.2s ease;
+}
+
+/* 未收藏：显示描边爱心；收藏后：淡出描边、淡入实心 */
+.fav-heart-outline {
+  display: block;
+}
+
+.fav-tooltip.faved .fav-heart-outline,
+.fav-tooltip.leaving .fav-heart-outline {
+  display: none;
+}
+
+.fav-heart-filled {
+  display: none;
+}
+
+.fav-tooltip.faved .fav-heart-filled,
+.fav-tooltip.leaving .fav-heart-filled {
+  display: block;
+}
+
+/* 对勾圆环与文字已移除：点击收藏后只显示填充的粉色爱心 + 旋转的粉色边框圈 */
+
 
 /* ===== 全屏布局：顶部 4:3 封面横幅 + 融合内容层 ===== */
 /* 封面横幅：宽高比 4:3（高 = 宽 × 3/4）；在小程序/web 以 aspect-ratio 精准还原 */
@@ -1905,9 +1862,9 @@ const goBack = () => uni.navigateBack();
 }
 
 .sheet-overlay {
+    @include sj-glass-mask;
   position: fixed;
   inset: 0;
-  background: rgba(0, 0, 0, 0.35);
   z-index: 300;
   @include sj-flex-center;
   align-items: flex-end;

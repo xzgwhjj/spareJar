@@ -424,7 +424,7 @@ onMounted(async () => {
 .disclaimer { text-align: center; font-size: 11px; color: var(--ink4); margin: 16px 16px 0; opacity: 0.8; }
 .empty-tip { text-align: center; color: var(--ink4); font-size: 13px; padding: 24px 0; }
 
-.sheet-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.35); z-index: 300; display: flex; align-items: flex-end; justify-content: center; }
+.sheet-overlay { position: fixed; inset: 0; background: linear-gradient(135deg, rgba(255,255,255,0.58) 0%, rgba(255,255,255,0.4) 45%, rgba(216,236,255,0.5) 100%), rgba(255,255,255,0.22); backdrop-filter: blur(2rpx) saturate(135%) contrast(1.02); -webkit-backdrop-filter: blur(2rpx) saturate(135%) contrast(1.02); z-index: 300; display: flex; align-items: flex-end; justify-content: center; }
 .sheet-panel { width: 100%; max-height: 86vh; overflow-y: auto; background: linear-gradient(180deg,rgba(255,255,255,0.98),rgba(242,252,242,0.96)); border-radius: 24px 24px 0 0; padding: 0 20px 30px; }
 .sheet-handle { display: flex; justify-content: center; padding: 12px 0 8px; }
 .handle-bar { width: 38px; height: 4px; border-radius: 3px; background: rgba(194,242,200,0.8); }

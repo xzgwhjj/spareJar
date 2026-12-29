@@ -1417,7 +1417,7 @@ watch(
   --g2-rgb: 214, 233, 255;
   position: fixed;
   inset: 0;
-  background: rgba(0, 0, 0, 0.35);
+  @include sj-glass-mask;
   z-index: 300;
   display: flex;
   align-items: flex-end;

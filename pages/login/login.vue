@@ -9,12 +9,7 @@
         <view class="blob-top-r" />
       </view>
 
-      <view class="login-nav" :style="{ paddingTop: navTop }">
-        <view class="back-btn" @click="goBack">
-          <!-- 待：替换返回图标 -->
-          <text class="back-icon">←</text>
-        </view>
-      </view>
+      <PageHeader style="width: 100%" @back="goBack" />
       <view class="login-content card-in-1">
         <view class="logo-wrap">
           <image
@@ -26,15 +21,36 @@
       </view>
       <text class="login-sub">登录后同步记账、限额与心愿数据</text>
 
-      <view class="login-btn" :class="{ loading: loading }" @tap="handleLogin">
-        <text class="login-btn-text">{{ loading ? "登录中…" : "一键登录" }}</text>
+      <view
+        class="login-btn"
+        :class="btnPhase"
+        @touchstart="onBtnTouchStart"
+        @touchend="onBtnTouchEnd"
+        @touchcancel="onBtnTouchEnd"
+        @tap="handleLogin"
+      >
+        <view class="login-btn-ic">
+          <view class="ic-ring"></view>
+          <view class="ic-check"></view>
+        </view>
+        <view class="login-btn-lb">
+          <text class="lb-txt lb-idle">一键登录</text>
+          <text class="lb-txt lb-busy">登录中…</text>
+          <text class="lb-txt lb-ok">登录成功</text>
+        </view>
       </view>
 
-      <!-- 隐私协议提示：不再勾选，登录时由弹框确认同意 -->
-      <view class="privacy-check-row">
+      <!-- 隐私协议勾选：勾选后登录不再弹框确认 -->
+      <view class="privacy-check-row" @tap="toggleAgree">
         <image
           class="privacy-check-icon"
-          :src="cdn('/app_static/images/icon_warning.png')"
+          :src="
+            cdn(
+              agreedPrivacy
+                ? '/app_static/images/icon_agree_checked.png?v=20261221'
+                : '/app_static/images/icon_agree_unchecked.png?v=20261221'
+            )
+          "
           mode="aspectFit"
         />
         <text class="privacy-check-text">
@@ -67,6 +83,7 @@
 </template>
 
 <script setup>
+import PageHeader from "@/components/PageHeader.vue";
 import PrivacyPopup from "@/components/PrivacyPopup.vue";
 import BaseModal from "@/components/BaseModal.vue";
 import { ref } from "vue";
@@ -83,7 +100,19 @@ import { usePrivacy } from "@/stores/privacy.js";
 const { state: privacyState } = usePrivacy();
 const userStore = useUserStore();
 const loading = ref(false);
+// 按钮三段式动画：idle=待机 / busy=登录中 / ok=登录成功
+const btnPhase = ref("idle");
+const pressing = ref(false);
+function onBtnTouchStart() {
+  pressing.value = true;
+}
+function onBtnTouchEnd() {
+  pressing.value = false;
+}
 const agreedPrivacy = ref(false);
+function toggleAgree() {
+  agreedPrivacy.value = !agreedPrivacy.value;
+}
 // 未勾选隐私协议时，用于承载隐私确认弹框（BaseModal）
 const showPrivacyModal = ref(false);
 // 登录后需要返回的目标页面（由拦截方通过 ?redirect= 传入，支持 tabBar 与普通页面）
@@ -93,20 +122,6 @@ onLoad((query) => {
   redirect.value = query && query.redirect ? decodeURIComponent(query.redirect) : "";
   console.log("[login] onLoad redirect =", redirect.value);
 });
-
-// 返回按钮与微信胶囊垂直居中对齐
-function resolveNavTop() {
-  try {
-    const menu = uni.getMenuButtonBoundingClientRect();
-    if (menu?.height > 0) {
-      const backBtnRadiusPx = uni.upx2px(36); // .back-btn 高 72rpx
-      return `${menu.top + menu.height / 2 - backBtnRadiusPx}px`;
-    }
-  } catch (_) {}
-  return `${uni.upx2px(52)}px`;
-}
-
-const navTop = ref(resolveNavTop());
 
 function openPrivacyDetail() {
   // #ifdef MP-WEIXIN
@@ -153,6 +168,7 @@ async function handleLogin() {
   }
 
   loading.value = true;
+  btnPhase.value = "busy"; // 按钮进入「登录中…」转圈
   try {
     // 1) 仅等待微信登录换取 token（登录态建立的必要步骤，无法绕过）
     await loginWithWeixin();
@@ -171,6 +187,7 @@ async function handleLogin() {
     const isNew = !!(data && data.created);
     const needOnboarding = isNew || !userDoc.onboarding_done;
 
+    btnPhase.value = "ok"; // 登录成功：显示对勾，稍后跳转
     setTimeout(() => {
       // 新号 / 未完成引导：优先跳引导页（等同新注册），redirect 场景下也先引导
       if (needOnboarding) {
@@ -189,9 +206,10 @@ async function handleLogin() {
       } else {
         uni.switchTab({ url: "/pages/index/index" });
       }
-    }, 300);
+    }, 1000); // 留 1s 让「登录成功」对勾动画显示完
     uni.$emit("sparejar-auth-changed", { isLoggedIn: true, uid: userStore.state.uid });
   } catch (err) {
+    btnPhase.value = "idle"; // 登录失败：按钮回到待机
     const message = isUserStoreError(err) ? err.message : err?.message || "登录失败";
     uni.showToast({ title: message, icon: "none", duration: 3000 });
   } finally {
@@ -237,29 +255,6 @@ function goBack() {
   inset: 0;
   z-index: 0;
   pointer-events: none;
-}
-
-.login-nav {
-  position: relative;
-  z-index: 10;
-  width: 100%;
-  padding: 52rpx 36rpx 0;
-  display: flex;
-  justify-content: flex-start;
-}
-
-.back-btn {
-  width: 72rpx;
-  height: 72rpx;
-  border-radius: 50%;
-  background: rgba(255, 255, 255, 0.85);
-  border: 2rpx solid rgba(var(--brand-rgb), 0.22);
-  @include flex-center;
-}
-
-.back-icon {
-  font-size: 32rpx;
-  color: var(--ink2);
 }
 
 .login-content {
@@ -325,6 +320,8 @@ function goBack() {
 }
 
 .login-btn {
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --spring: cubic-bezier(0.34, 1.45, 0.64, 1);
   position: relative;
   z-index: 2;
   width: 100%;
@@ -332,25 +329,109 @@ function goBack() {
   margin-top: 56rpx;
   height: 96rpx;
   border-radius: 48rpx;
-  background: linear-gradient(135deg, var(--g4), var(--g5));
+  background: linear-gradient(135deg, var(--g3), var(--g5));
   @include flex-center;
   gap: 16rpx;
   box-shadow: 0 8rpx 24rpx rgba(var(--brand-rgb), 0.28);
+  overflow: hidden;
+  transition: transform 0.5s var(--spring), box-shadow 0.3s var(--ease);
+  // 触摸按压：回弹压扁 + 阴影收紧（小程序用 .pressing 模拟 :active）
+  &.pressing {
+    transform: scale(0.95, 0.92);
+    box-shadow: 0 2rpx 8rpx rgba(var(--brand-rgb), 0.28);
+    transition-duration: 0.12s, 0.2s;
+  }
+  &.busy,
+  &.ok {
+    cursor: default;
+  }
 }
 
-.login-btn.loading {
-  opacity: 0.85;
+// 图标区：固定 36rpx 方形，转圈与对勾叠放切换
+.login-btn-ic {
+  position: relative;
+  width: 36rpx;
+  height: 36rpx;
+  flex: none;
 }
 
-.login-btn-icon {
-  font-size: 32rpx;
-  color: #fff;
+// 转圈（busy）：四分之一亮边的圆环旋转
+.ic-ring {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  border: 4rpx solid rgba(255, 255, 255, 0.35);
+  border-top-color: #fff;
+  opacity: 0;
+  transform: scale(0.35) rotate(-120deg);
+  transition: transform 0.55s var(--spring), opacity 0.2s;
+}
+.busy .ic-ring {
+  opacity: 1;
+  transform: none;
+  animation: login-spin 0.9s linear infinite;
 }
 
-.login-btn-text {
+// 对勾（ok）：CSS 画的对勾，描边动画
+.ic-check {
+  position: absolute;
+  left: 8rpx;
+  top: 4rpx;
+  width: 16rpx;
+  height: 24rpx;
+  border-right: 4rpx solid #fff;
+  border-bottom: 4rpx solid #fff;
+  transform: scale(0.4) rotate(45deg);
+  opacity: 0;
+  transition: transform 0.5s var(--spring), opacity 0.2s;
+}
+.ok .ic-check {
+  opacity: 1;
+  transform: rotate(45deg);
+}
+
+// 文案区：三段文案叠放，按阶段上下滑动 + 模糊切换
+.login-btn-lb {
+  position: relative;
+  width: 160rpx;
+  height: 40rpx;
+}
+.lb-txt {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  text-align: left;
   font-size: 30rpx;
   font-weight: 700;
   color: #fff;
+  white-space: nowrap;
+  transition: opacity 0.22s, transform 0.45s var(--spring), filter 0.3s;
+}
+.lb-busy,
+.lb-ok {
+  opacity: 0;
+  transform: translateY(18rpx);
+  filter: blur(4rpx);
+}
+.busy .lb-idle,
+.ok .lb-idle,
+.ok .lb-busy {
+  opacity: 0;
+  transform: translateY(-18rpx);
+  filter: blur(4rpx);
+}
+.busy .lb-busy,
+.ok .lb-ok {
+  opacity: 1;
+  transform: none;
+  filter: none;
+}
+
+@keyframes login-spin {
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 .privacy-check-row {

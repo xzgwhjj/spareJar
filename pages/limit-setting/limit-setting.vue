@@ -2148,9 +2148,9 @@ const goHistory = () => uni.navigateTo({ url: "/pages/limit-history/limit-histor
 
 /* ---- 批量覆盖弹框 ---- */
 .batch-mask {
+    @include sj-glass-mask;
   position: fixed;
   inset: 0;
-  background: rgba(0, 0, 0, 0.45);
   display: flex;
   align-items: flex-end;
   justify-content: center;

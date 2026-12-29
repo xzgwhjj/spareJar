@@ -68,12 +68,10 @@ function openContract() {
 }
 
 .privacy-overlay {
+    @include sj-glass-mask;
   position: fixed;
   inset: 0;
   z-index: 9999;
-  background: rgba(0, 0, 0, 0.42);
-  backdrop-filter: blur(8rpx);
-  -webkit-backdrop-filter: blur(8rpx);
   @include flex-center(column);
 }
 

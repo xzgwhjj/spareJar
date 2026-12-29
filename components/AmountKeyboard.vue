@@ -129,12 +129,12 @@ function onMaskClick() {
 
 <style scoped lang="scss">
 .ak-mask {
+    @include sj-glass-mask;
   position: fixed;
   left: 0;
   right: 0;
   bottom: 0;
   top: 0;
-  background: rgba(0, 0, 0, 0.18);
   z-index: 999;
   display: flex;
   align-items: flex-end;

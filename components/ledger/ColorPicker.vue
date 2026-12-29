@@ -99,9 +99,9 @@ function onHueMove(e) {
 
 <style scoped lang="scss">
 .cp-overlay {
+    @include sj-glass-mask;
   position: fixed;
   inset: 0;
-  background: rgba(0, 0, 0, 0.45);
   display: flex;
   align-items: center;
   justify-content: center;

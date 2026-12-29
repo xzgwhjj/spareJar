@@ -81,12 +81,12 @@ function onMaskTap() {
 
 <style scoped lang="scss">
 .bsm-mask {
+    @include sj-glass-mask;
   position: fixed;
   left: 0;
   right: 0;
   top: 0;
   bottom: 0;
-  background: rgba(28, 36, 54, 0.42);
   z-index: 999;
   display: flex;
   align-items: flex-end;

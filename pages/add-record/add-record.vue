@@ -53,7 +53,27 @@
           </view>
           <text class="cat-cell-name">{{ c.name }}</text>
         </view>
-        <view class="cat-cell cat-cell--more" @click="openQuickEntry('category')">
+        <view
+          v-if="extraGridCat"
+          class="cat-cell on"
+          @click="openQuickEntry('category')"
+        >
+          <view class="cat-ic">
+            <image
+              v-if="extraGridCat.icon_type === 'image' && extraGridCat.icon_url"
+              class="cat-ic-img"
+              :src="cloud.display(resolveCover(catIcon3d(extraGridCat.icon_url)))"
+              mode="aspectFit"
+            />
+            <text v-else class="cat-ic-emoji">{{ extraGridCat.icon }}</text>
+          </view>
+          <text class="cat-cell-name">{{ extraGridCat.name }}</text>
+        </view>
+        <view
+          v-else
+          class="cat-cell cat-cell--more"
+          @click="openQuickEntry('category')"
+        >
           <view class="cat-ic">
             <image
               class="cat-ic-img"
@@ -320,55 +340,63 @@
       </view>
     </view>
 
-    <!-- 快捷入口弹框：选择分类 -->
-    <view v-if="quickPopup === 'category'" class="sheet-mask" @click="closeQuickPopup">
-      <view class="sheet" @click.stop>
-        <view class="sheet-title">选择分类</view>
-        <swiper
-          class="cat-swiper"
-          :current="activePage"
-          @change="onPageChange"
-          :duration="250"
-        >
-          <swiper-item v-for="(page, pi) in pagedCats" :key="pi">
-            <scroll-view scroll-y enhanced :show-scrollbar="false" class="cat-scroll">
-              <view class="cat-grid">
-                <view
-                  v-for="c in page.cats"
-                  :key="c._id"
-                  class="cat-chip"
-                  :class="{ active: draft.categoryId === c._id }"
-                  @click="
-                    draft.categoryId = c._id;
-                    closeQuickPopup();
-                  "
-                >
+    <!-- 快捷入口弹框：选择分类（复用 BottomSheetModal） -->
+    <BottomSheetModal
+      :show="quickPopup === 'category'"
+      title="选择分类"
+      title-align="left"
+      @close="closeQuickPopup"
+    >
+      <swiper
+        class="cat-swiper"
+        :current="activePage"
+        @change="onPageChange"
+        :duration="250"
+      >
+        <swiper-item v-for="(page, pi) in pagedCats" :key="pi">
+          <scroll-view scroll-y enhanced :show-scrollbar="false" class="cat-scroll">
+            <view class="cat-grid-v1">
+              <view
+                v-for="c in page.cats"
+                :key="c._id"
+                class="cat-cell"
+                :class="{ on: draft.categoryId === c._id }"
+                @click="
+                  draft.categoryId = c._id;
+                  closeQuickPopup();
+                "
+              >
+                <view class="cat-ic">
                   <image
                     v-if="c.icon_type === 'image' && c.icon_url"
-                    class="cat-emoji-img"
+                    class="cat-ic-img"
                     :src="cloud.display(resolveCover(catIcon3d(c.icon_url)))"
                     mode="aspectFit"
                   />
-                  <text v-else class="cat-emoji">{{ c.icon }}</text>
-                  <text class="cat-name">{{ c.name }}</text>
+                  <text v-else class="cat-ic-emoji">{{ c.icon }}</text>
                 </view>
+                <text class="cat-cell-name">{{ c.name }}</text>
               </view>
-            </scroll-view>
-          </swiper-item>
-        </swiper>
-        <view class="page-dots">
-          <view
-            v-for="(page, pi) in pagedCats"
-            :key="pi"
-            class="dot"
-            :class="{ active: activePage === pi }"
-            @click="activePage = pi"
-          />
-        </view>
-        <view v-if="!pagedCats.length" class="empty-hint">暂无分类</view>
-        <view class="sheet-cancel" @click="closeQuickPopup">取消</view>
+            </view>
+          </scroll-view>
+        </swiper-item>
+      </swiper>
+      <view class="page-dots">
+        <view
+          v-for="(page, pi) in pagedCats"
+          :key="pi"
+          class="dot"
+          :class="{ active: activePage === pi }"
+          @click="activePage = pi"
+        />
       </view>
-    </view>
+      <view v-if="!pagedCats.length" class="empty-hint">暂无分类</view>
+      <template #footer>
+        <view class="cat-add-btn" @click="goAddCategory">
+          <text>＋ 添加分类</text>
+        </view>
+      </template>
+    </BottomSheetModal>
 
     <!-- 快捷入口弹框：付款账户 -->
     <view v-if="quickPopup === 'account'" class="sheet-mask" @click="closeQuickPopup">
@@ -913,6 +941,7 @@ import {
 } from "@/utils/cdn.js";
 import { todayDateKey } from "@/utils/date.js";
 import PageHeader from "@/components/PageHeader.vue";
+import BottomSheetModal from "@/components/BottomSheetModal.vue";
 
 // 分类图标取 3D 版本：在文件名的扩展名前插入 _3d（如 /app_static/x/cat.png → .../cat_3d.png）。
 // 已是 _3d 结尾的不重复加；无扩展名的直接在末尾加。
@@ -1070,6 +1099,11 @@ function openQuickEntry(type) {
 }
 function closeQuickPopup() {
   quickPopup.value = "";
+}
+// 弹窗内「添加」格子：关闭弹窗并跳转分类管理页
+function goAddCategory() {
+  closeQuickPopup();
+  uni.navigateTo({ url: "/pages/category-mgr/category-mgr" });
 }
 
 // 凭证图片 / 拍照扫描 横幅：自动循环展开 -> 停留 -> 合上
@@ -1673,6 +1707,13 @@ const gridCats = computed(() =>
     .sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0))
     .slice(0, 7)
 );
+// 选中的分类若不在外面前 7 个里，最后一个格子展示成该分类（点击仍可打开「更多」换选）
+const extraGridCat = computed(() => {
+  const sel = selectedCategory.value;
+  if (!sel) return null;
+  if (gridCats.value.some((c) => c._id === sel._id)) return null;
+  return sel;
+});
 // 今日各分类已花（气泡数字）：暂无数据源时为空对象，不显示气泡
 const catSpentToday = ref({});
 function pickGridCat(id) {
@@ -2357,7 +2398,13 @@ async function submitRepay() {
 }
 
 function goBack() {
-  uni.navigateBack();
+  // 兼容从登录页 reLaunch 过来的场景：此时页面栈里只有本页，navigateBack 无效，回首页
+  const pages = getCurrentPages();
+  if (pages.length > 1) {
+    uni.navigateBack();
+  } else {
+    uni.switchTab({ url: "/pages/index/index" });
+  }
 }
 
 // 离场清理：若本次会话上传了图片却未保存（删除/失败/中途离开），从云存储删除残留，避免存储冗余
@@ -2485,8 +2532,7 @@ onUnload(() => {
     width: 64rpx;
   }
 
-  /* V1 分类网格：4 列。文字在框外；只有图标有框，未选中无框，
-     选中=液态玻璃底 + 一圈离玻璃有距离的彩色描边 */
+  /* V1 分类网格：4 列。文字在框外；图标默认浅色边框，选中变液态玻璃 */
   .cat-grid-v1 {
     display: grid;
     grid-template-columns: repeat(4, 1fr);
@@ -2504,7 +2550,7 @@ onUnload(() => {
     box-sizing: border-box;
     /* 格子本身无背景无边框 —— 框只在图标上 */
   }
-  /* 图标框：默认透明无框 */
+  /* 图标框：默认浅色细边框 + 轻透白底 */
   .cat-ic {
     position: relative;
     width: 96rpx;
@@ -2514,39 +2560,34 @@ onUnload(() => {
     justify-content: center;
     margin-bottom: 10rpx;
     border-radius: 30rpx;
-    background: transparent;
-    border: 0;
-    transition: transform 0.2s ease;
+    background: rgba(255, 255, 255, 0.55);
+    border: 2rpx solid var(--g2);
+    transition: transform 0.28s cubic-bezier(0.34, 1.56, 0.64, 1),
+      background 0.28s ease, border-color 0.28s ease;
   }
-  /* 选中态由父 .cat-cell.on 控制（WXSS 不支持 :has，用父级选择器）：
-     液态玻璃底（近全透 + 轻折射 + 细抛光棱）+ 外圈彩边 */
-
+  /* 选中态：白色液态玻璃（半透白底 + SVG 淡蓝渐变描边 + 折射模糊 + 顶部白光泽）+ 弹跳浮起 */
   .cat-cell.on .cat-ic {
-    background-image: radial-gradient(
-        circle at 8% 20%,
-        rgba(255, 255, 255, 0.42),
-        transparent 34%
-      ),
-      radial-gradient(circle at 92% 8%, rgba(125, 211, 252, 0.12), transparent 46%),
-      linear-gradient(180deg, rgba(237, 247, 255, 0.16), rgba(255, 255, 255, 0) 100%);
-    backdrop-filter: blur(3rpx) saturate(135%) brightness(1.03) hue-rotate(-4deg);
-    -webkit-backdrop-filter: blur(3rpx) saturate(135%) brightness(1.03) hue-rotate(-4deg);
-    box-shadow: inset 0 0 0 2rpx rgba(255, 255, 255, 0.6),
-      inset 0 3rpx 4rpx rgba(255, 255, 255, 0.85),
-      inset 3rpx 0 5rpx rgba(255, 255, 255, 0.5);
-    transform: translateY(-4rpx);
+    transform: translateY(-4rpx) scale(1.06);
+    border-color: transparent;
+    background-color: rgba(255, 255, 255, 0.92);
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3Cdefs%3E%3ClinearGradient id='b' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%2396D4FF' stop-opacity='.95'/%3E%3Cstop offset='1' stop-color='%23D2ECFF' stop-opacity='.7'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect x='1.5' y='1.5' width='97' height='97' rx='30' fill='none' stroke='url(%23b)' stroke-width='3'/%3E%3C/svg%3E"),
+      radial-gradient(circle at 16% 16%, rgba(255, 255, 255, 0.95), transparent 50%);
+    background-size: 100% 100%, auto;
+    background-repeat: no-repeat, no-repeat;
+    -webkit-backdrop-filter: blur(12rpx) saturate(160%) brightness(1.04);
+    backdrop-filter: blur(12rpx) saturate(160%) brightness(1.04);
+    animation: cat-ic-pop 0.36s cubic-bezier(0.34, 1.56, 0.64, 1);
   }
-  /* 选中态彩色描边：贴合液态玻璃边缘（inset 0），与玻璃同一圈 */
-  .cat-cell.on .cat-ic::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    border-radius: 30rpx;
-    z-index: 0;
-    pointer-events: none;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3Cdefs%3E%3ClinearGradient id='k' x1='0' y1='0' x2='1' y2='0'%3E%3Cstop offset='0' stop-color='%23FF965A' stop-opacity='.28'/%3E%3Cstop offset='.24' stop-color='%23FFFFFF' stop-opacity='0'/%3E%3Cstop offset='.5' stop-color='%2345BEFF' stop-opacity='.55'/%3E%3Cstop offset='.76' stop-color='%23FFFFFF' stop-opacity='0'/%3E%3Cstop offset='1' stop-color='%23FF965A' stop-opacity='.28'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect x='1' y='1' width='98' height='98' rx='30' fill='none' stroke='url(%23k)' stroke-width='2'/%3E%3C/svg%3E");
-    background-size: 100% 100%;
-    background-repeat: no-repeat;
+  @keyframes cat-ic-pop {
+    0% {
+      transform: scale(0.9);
+    }
+    60% {
+      transform: translateY(-6rpx) scale(1.1);
+    }
+    100% {
+      transform: translateY(-4rpx) scale(1.06);
+    }
   }
   .cat-ic-img {
     width: 72rpx;
@@ -3005,7 +3046,7 @@ onUnload(() => {
     width: 56rpx;
     height: 24rpx;
     border-radius: 13rpx;
-    background: var(--g3);
+    background: linear-gradient(90deg, var(--g3), var(--g5));
     z-index: 0;
     transition: left 0.32s cubic-bezier(0.34, 1.5, 0.64, 1), background 0.28s ease;
   }
@@ -3453,12 +3494,12 @@ onUnload(() => {
 
   // 账本选择弹窗（底部 sheet）
   .sheet-mask {
+    @include sj-glass-mask;
     position: fixed;
     left: 0;
     right: 0;
     top: 0;
     bottom: 0;
-    background: rgba(0, 0, 0, 0.4);
     z-index: 50;
     display: flex;
     align-items: flex-end;
@@ -4106,48 +4147,29 @@ onUnload(() => {
   }
 
   .cat-swiper {
-    height: 360rpx;
+    height: 480rpx;
     margin: 8rpx 0 4rpx;
+  }
+
+  .page-dots {
+    padding-bottom: 12rpx;
   }
 
   .cat-scroll {
     height: 100%;
   }
 
-  .cat-grid {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 16rpx;
-    padding: 8rpx 24rpx;
-  }
-
-  .cat-chip {
-    padding: 16rpx 22rpx;
-    border-radius: 28rpx;
-    border: 3rpx solid transparent;
-    background: rgba(255, 255, 255, 0.65);
-    display: flex;
-    align-items: center;
-    gap: 10rpx;
-    font-size: 24rpx;
-    font-weight: 600;
-    color: var(--ink3);
+  /* 弹窗底部「添加分类」长方形按钮 */
+  .cat-add-btn {
+    margin: 24rpx 48rpx calc(24rpx + env(safe-area-inset-bottom));
+    padding: 24rpx 0;
+    text-align: center;
+    border-radius: 20rpx;
+    background: linear-gradient(135deg, var(--g4), var(--g5));
+    color: #fff;
+    font-size: 28rpx;
+    font-weight: 700;
     cursor: pointer;
-
-    &.active {
-      border-color: var(--g5);
-      background: rgba(105, 190, 254, 0.12);
-      color: var(--ink);
-    }
-  }
-
-  .cat-emoji {
-    font-size: 32rpx;
-  }
-
-  .cat-emoji-img {
-    width: 32rpx;
-    height: 32rpx;
   }
 
   .empty-hint {
@@ -4886,9 +4908,9 @@ onUnload(() => {
   }
 
   .picker-mask {
+    @include sj-glass-mask;
     position: fixed;
     inset: 0;
-    background: rgba(28, 36, 54, 0.45);
     z-index: 50;
     display: flex;
     align-items: flex-end;

@@ -45,13 +45,10 @@
 
     <!-- 罐体 + 悬浮 HUD -->
     <view class="jar-hud-area">
-      <!-- 悬浮小卡片组：一排在动画上方，底部与动画顶部略叠加 -->
-      <view class="hud-row">
+      <!-- 悬浮小卡片组：一排在动画上方，底部与动画顶部略叠加；游客态隐藏（无数据，显示 ¥0.00 无意义） -->
+      <view class="hud-row" v-if="isLoggedIn">
         <!-- ① 金额框 -->
-        <view
-          class="mini-card mini-card--amount"
-          :class="{ 'is-over': over }"
-        >
+        <view class="mini-card mini-card--amount" :class="{ 'is-over': over }">
           <image class="amount-bg" :src="jarBalanceBg" mode="aspectFill" />
           <text class="mini-label">{{ hudLabel }}</text>
           <!-- 完整金额气泡（点击金额切换显示） -->
@@ -161,7 +158,7 @@
             <view class="jar-brand">
               <image
                 class="jar-brand-logo"
-                :src="cdn('/app_static/images/icon_logo.png')"
+                :src="cdn('/app_static/images/icon_yqp_logo_left.png')"
                 mode="aspectFit"
               />
               <text class="jar-brand-cn">余钱罐</text>
@@ -266,7 +263,7 @@ const props = defineProps({
 });
 
 const store = useUserStore();
-const { state, categoryMap, isOverLimit, checkLoggedIn } = store;
+const { state, categoryMap, isOverLimit, checkLoggedIn, isLoggedIn } = store;
 
 // 金额/池数值直接取 store 真实数据
 const dailyLimitFen = store.dailyLimitFen;

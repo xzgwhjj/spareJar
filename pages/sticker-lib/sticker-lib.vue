@@ -1339,9 +1339,9 @@ onShow(async () => {
 
   /* ---------- 贴纸详情弹窗 ---------- */
   .detail-mask {
+    @include sj-glass-mask;
     position: fixed;
     inset: 0;
-    background: rgba(15, 28, 20, 0.5);
     z-index: 60;
     display: flex;
     align-items: center;

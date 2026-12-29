@@ -54,39 +54,39 @@
           <text>{{ f.label }}</text>
         </view>
       </view>
-      <picker
-        v-if="filterMode !== 'all'"
-        class="filter-picker"
-        mode="date"
-        :fields="pickerFields"
-        :value="pickerValue"
-        @change="onFilterPickerChange"
-      >
-        <view class="filter-picker-inner">
-          <text class="filter-picker-tip">{{
-            filterMode === "day"
-              ? "选择日期"
-              : filterMode === "month"
-              ? "选择月份"
-              : "选择年份"
-          }}</text>
-          <text class="filter-picker-value">{{ filterLabel }} ▾</text>
+      <!-- 仅看可取回 + 日期选择框：同一行，左右两端对齐 -->
+      <view class="filter-row">
+        <!-- 仅看可取回（与日期筛选叠加） -->
+        <view class="filter-extra">
+          <view
+            class="filter-toggle"
+            :class="{ active: onlyRetrievable }"
+            @tap="onlyRetrievable = !onlyRetrievable"
+          >
+            <text>仅看可取回</text>
+          </view>
         </view>
-      </picker>
 
-      <!-- 仅看可取回（与日期筛选叠加） -->
-      <view class="filter-extra">
-        <view
-          class="filter-toggle"
-          :class="{ active: onlyRetrievable }"
-          @tap="onlyRetrievable = !onlyRetrievable"
+        <WheelPicker
+          v-if="filterMode !== 'all'"
+          class="filter-picker"
+          :columns="dateColumns"
+          :value="pickerIndexes"
+          title="选择日期"
+          @columnchange="onDateColumnChange"
+          @confirm="onDateConfirm"
         >
-          <text>仅看可取回</text>
-        </view>
-        <text v-if="onlyRetrievable" class="filter-extra-tip"
-          >已过滤出 {{ filteredRows.length }} 条可取回</text
-        >
+          <template #trigger>
+            <view class="filter-picker-inner">
+              <text class="filter-picker-tip">{{ datePickerTip }}</text>
+              <text class="filter-picker-value">{{ filterLabel }} ▾</text>
+            </view>
+          </template>
+        </WheelPicker>
       </view>
+      <text v-if="onlyRetrievable" class="filter-extra-tip"
+        >已过滤出 {{ filteredRows.length }} 条可取回</text
+      >
 
       <scroll-view class="page-scroll" scroll-y enhanced :show-scrollbar="false">
         <template v-if="groupedHistory.length">
@@ -112,11 +112,9 @@
                   </view>
                 </view>
                 <view class="history-side">
-                  <text
-                    class="history-amount"
-                    :class="{ expired: item.expired }"
-                    :style="{ color: item.color }"
-                    >{{ item.sign }}¥{{ item.amount }}</text
+                  <text class="history-amount" :style="{ color: item.color }">{{
+                    item.sign
+                  }}¥{{ item.amount }}</text
                   >
                   <view
                     v-if="retrieveInfo(item)"
@@ -218,6 +216,7 @@ import { ref, computed, reactive, onMounted, onUnmounted, watch } from "vue";
 import { createPager } from "@/utils/pager.js";
 import BaseModal from "@/components/BaseModal.vue";
 import PageHeader from "@/components/PageHeader.vue";
+import WheelPicker from "@/components/WheelPicker.vue";
 import { useUserStore } from "@/stores/user.js";
 import { formatFen } from "@/utils/money.js";
 import { cdn } from "@/utils/cdn.js";
@@ -368,7 +367,6 @@ const flatRows = computed(() => {
       } else {
         desc = `从${meta.short}取回`;
       }
-      if (expired) desc += " · 已过可取回期";
       // 金额颜色优先级：取回 > 已取回的存入 > 类型默认色
       const amountColor = !isOut
         ? AMOUNT_COLOR_RETRIEVE
@@ -428,22 +426,78 @@ const filterLabel = computed(() => {
   if (filterMode.value === "year") return `${filterYear.value} 年`;
   return "全部";
 });
-// 选择器列数：日=3列(年月日)、月=2列(年月)、年=1列(年)
-const pickerFields = computed(() =>
-  filterMode.value === "day" ? "day" : filterMode.value === "month" ? "month" : "year"
+// —— 日期滚轮（通用 WheelPicker，多列联动）——
+// 年份范围：当前年往前 10 年到往后 1 年（覆盖历史记录筛选）
+const YEAR_SPAN_BEFORE = 10;
+const curYear = Number(todayDateKey().slice(0, 4));
+const yearOptions = Array.from(
+  { length: YEAR_SPAN_BEFORE + 2 },
+  (_, i) => String(curYear - YEAR_SPAN_BEFORE + i)
 );
-// 各模式对应的 value 格式：日=YYYY-MM-DD、月=YYYY-MM、年=YYYY
-const pickerValue = computed(() => {
-  if (filterMode.value === "day") return filterDay.value;
-  if (filterMode.value === "month") return filterMonth.value;
-  return filterYear.value;
+const monthOptions = Array.from({ length: 12 }, (_, i) => String(i + 1).padStart(2, "0"));
+function daysInMonth(y, m) {
+  return new Date(Number(y), Number(m), 0).getDate();
+}
+const dayOptions = (y, m) =>
+  Array.from({ length: daysInMonth(y, m) }, (_, i) => String(i + 1).padStart(2, "0"));
+
+const datePickerTip = computed(() =>
+  filterMode.value === "day"
+    ? "选择日期"
+    : filterMode.value === "month"
+    ? "选择月份"
+    : "选择年份"
+);
+
+// 滚轮临时下标：[年, 月, 日]，按当前筛选值初始化；滚动时联动，确认时才写回筛选
+const draftIdx = ref([0, 0, 0]);
+function syncDraftFromFilter() {
+  const y = Math.max(0, yearOptions.indexOf(filterYear.value));
+  const m = Math.max(0, Number(filterMonth.value.slice(5, 7) || 1) - 1);
+  const maxD = daysInMonth(yearOptions[y], monthOptions[m]);
+  const d = Math.max(0, Math.min(maxD - 1, Number(filterDay.value.slice(8, 10) || 1) - 1));
+  draftIdx.value = [y, m, d];
+}
+syncDraftFromFilter();
+
+// 列数据：日=3列、月=2列、年=1列；天数随年月联动
+const dateColumns = computed(() => {
+  const [y, m] = draftIdx.value;
+  const cols = [yearOptions];
+  if (filterMode.value === "day" || filterMode.value === "month") cols.push(monthOptions);
+  if (filterMode.value === "day") cols.push(dayOptions(yearOptions[y], monthOptions[m]));
+  return cols;
 });
-const onFilterPickerChange = (e) => {
-  const v = e.detail.value;
-  if (filterMode.value === "day") filterDay.value = v;
-  else if (filterMode.value === "month") filterMonth.value = v;
-  else filterYear.value = v;
+// 传给组件的 value：按当前模式截取对应列的下标
+const pickerIndexes = computed(() => {
+  if (filterMode.value === "year") return [draftIdx.value[0]];
+  if (filterMode.value === "month") return [draftIdx.value[0], draftIdx.value[1]];
+  return draftIdx.value.slice();
+});
+
+// 某列滚动变化：更新临时下标；年/月变化时钳制天数，重建日期列
+const onDateColumnChange = ({ col, index }) => {
+  const next = draftIdx.value.slice();
+  next[col] = index;
+  if (col === 0 || col === 1) {
+    const maxD = daysInMonth(yearOptions[next[0]], monthOptions[next[1]]);
+    if (next[2] >= maxD) next[2] = maxD - 1;
+  }
+  draftIdx.value = next;
 };
+
+// 确认：把临时下标写回筛选值
+const onDateConfirm = () => {
+  const [y, m, d] = draftIdx.value;
+  const ys = yearOptions[y];
+  const ms = monthOptions[m];
+  if (filterMode.value === "day") filterDay.value = `${ys}-${ms}-${dayOptions(ys, ms)[d]}`;
+  else if (filterMode.value === "month") filterMonth.value = `${ys}-${ms}`;
+  else filterYear.value = ys;
+};
+
+// 模式切换 / 筛选值外部变化时，同步临时下标
+watch([filterMode, filterDay, filterMonth, filterYear], syncDraftFromFilter);
 
 // 筛选后的行：统计与列表都以它为准，保证联动
 // 先按“可取回”过滤（与日期筛选叠加），再按日期过滤
@@ -828,24 +882,34 @@ onMounted(async () => {
       border-color: transparent;
     }
   }
-  .filter-picker {
+  .filter-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16rpx;
     margin: 20rpx 28rpx 0;
+  }
+  .filter-picker {
+    min-width: 0;
 
     .filter-picker-inner {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      padding: 18rpx 24rpx;
-      border-radius: 20rpx;
+      gap: 24rpx;
+      padding: 10rpx 18rpx;
+      border-radius: 14rpx;
       background: var(--g0);
       border: 2rpx solid var(--g2);
     }
     .filter-picker-tip {
-      font-size: 22rpx;
+      font-size: 20rpx;
+      line-height: 32rpx;
       color: var(--ink4);
     }
     .filter-picker-value {
-      font-size: 26rpx;
+      font-size: 24rpx;
+      line-height: 32rpx;
       font-weight: 800;
       color: var(--g5);
     }
@@ -854,7 +918,7 @@ onMounted(async () => {
     display: flex;
     align-items: center;
     gap: 16rpx;
-    margin: 20rpx 28rpx 0;
+    flex-shrink: 0;
   }
   .filter-toggle {
     padding: 8rpx 24rpx;
@@ -874,6 +938,8 @@ onMounted(async () => {
     }
   }
   .filter-extra-tip {
+    display: block;
+    margin: 12rpx 28rpx 0;
     font-size: 20rpx;
     color: var(--ink4);
   }
@@ -1064,9 +1130,9 @@ onMounted(async () => {
   animation: cardFadeIn 0.5s cubic-bezier(0.22, 0.61, 0.36, 1) backwards;
 }
 .history-card {
-  // 取回按钮配色（主题未提供对应色阶，集中定义）
-  --h-retrieve-bg: rgba(37, 204, 93, 0.1);
-  --h-retrieve-border: rgba(37, 204, 93, 0.28);
+  // 取回按钮配色：跟随主题的 g 系列（品牌蓝 rgb）
+  --h-retrieve-bg: rgba(var(--brand-rgb), 0.1);
+  --h-retrieve-border: rgba(var(--brand-rgb), 0.28);
 
   margin: 0 20rpx 16rpx;
   padding: 24rpx 28rpx;

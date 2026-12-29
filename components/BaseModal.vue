@@ -20,7 +20,7 @@
         @touchend="btnPressed = false"
         @click="close"
       >
-        <view class="modal-close-x" />
+        <image class="modal-close-img" :src="CLOSE_IMG" mode="aspectFit" />
       </view>
 
       <text v-if="title" class="modal-title">{{ title }}</text>
@@ -59,6 +59,9 @@
 
 <script setup>
 import { computed, ref } from "vue";
+import { cdn } from "@/utils/cdn.js";
+
+const CLOSE_IMG = cdn("/app_static/images/icon_btn_close.png?v=20261221");
 
 const props = defineProps({
   /** 是否显示 */
@@ -152,9 +155,8 @@ function onConfirm() {
   bottom: 0;
   left: 0;
   z-index: 9999;
-  background: rgba(0, 0, 0, 0.42);
-  backdrop-filter: blur(8rpx);
-  -webkit-backdrop-filter: blur(8rpx);
+  /* 液态玻璃遮罩：全局统一 mixin（uni.scss::sj-glass-mask） */
+  @include sj-glass-mask;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -187,16 +189,13 @@ function onConfirm() {
   }
 }
 
-/* 关闭按钮：右上角圆形，参考 Uiverse card.save 的悬浮/激活旋转动效 */
+/* 关闭按钮：右上角图标，无背景圆圈，保留点击旋转 + 缩放动效 */
 .modal-close {
   position: absolute;
   top: 18rpx;
   right: 18rpx;
   width: 56rpx;
   height: 56rpx;
-  border-radius: 50%;
-  background: #fff;
-  box-shadow: 0 4rpx 16rpx rgba(0, 0, 0, 0.12);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -204,47 +203,20 @@ function onConfirm() {
   transition: transform 0.25s ease;
 }
 
-/* 用 CSS 绘制“×”，规避小程序内联 svg 不支持的问题 */
-.modal-close-x {
-  position: relative;
-  width: 28rpx;
-  height: 28rpx;
-}
-.modal-close-x::before,
-.modal-close-x::after {
-  content: "";
-  position: absolute;
-  top: 50%;
-  left: 0;
-  width: 28rpx;
-  height: 3rpx;
-  border-radius: 2rpx;
-  background: var(--ink4);
-  transition: background 0.2s ease;
-}
-.modal-close-x::before {
-  transform: translateY(-50%) rotate(45deg);
-}
-.modal-close-x::after {
-  transform: translateY(-50%) rotate(-45deg);
+/* 关闭按钮图标（CDN icon_btn_close.png） */
+.modal-close-img {
+  width: 32rpx;
+  height: 32rpx;
 }
 
 /* 激活（触屏点击）：旋转 + 放大，呼应 Uiverse 的 save:hover 动效 */
 .modal-close:active {
   transform: scale(1.12) rotate(90deg);
 }
-.modal-close:active .modal-close-x::before,
-.modal-close:active .modal-close-x::after {
-  background: var(--ink2);
-}
 
 /* 按下期间：保持旋转 + 放大，让动效真正可见（兼容小程序，不依赖 :active） */
 .modal-close.pressed {
   transform: scale(1.12) rotate(90deg);
-}
-.modal-close.pressed .modal-close-x::before,
-.modal-close.pressed .modal-close-x::after {
-  background: var(--ink2);
 }
 
 /* 退出动画：卡片缩小 + 轻微下沉淡出 + 遮罩淡出，关闭过程平滑顺滑 */
@@ -362,9 +334,9 @@ function onConfirm() {
   box-shadow: 0 8rpx 24rpx rgba(255, 82, 82, 0.28);
 }
 
-/* 取消：淡色按钮 */
+/* 取消：淡色按钮（主题最浅色 g0） */
 .modal-btn-cancel {
-  background: rgba(245, 255, 247, 0.8);
+  background: var(--g0);
   color: var(--ink3, #555);
 }
 </style>

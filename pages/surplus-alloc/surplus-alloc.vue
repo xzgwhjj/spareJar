@@ -100,14 +100,28 @@
                   @input="onPercentInput"
                   placeholder="比例"
                 />
-                <view class="combo-picker" @tap="openPercentPicker">
+                <view class="combo-picker" @tap="rulerOpen = !rulerOpen">
                   <text class="combo-unit">%</text>
                   <view class="combo-caret-wrap">
-                    <text class="combo-caret">▼</text>
+                    <text
+                      class="combo-caret"
+                      :class="{ 'combo-caret-open': rulerOpen }"
+                      >▼</text
+                    >
                   </view>
                 </view>
               </view>
             </view>
+          </view>
+          <!-- 内联比例刻度尺：点击 % 在下方展开，拖动选百分比 -->
+          <view v-if="rulerOpen" class="percent-ruler">
+            <TickRuler
+              :model-value="rulerValue"
+              :min="0"
+              :max="100"
+              unit="%"
+              @update:model-value="onRulerChange"
+            />
           </view>
           <view class="amount-input-row">
             <text class="amount-cny">¥</text>
@@ -284,16 +298,6 @@
       </scroll-view>
     </BottomSheetModal>
 
-    <!-- 比例滚轮选择器（自定义组件） -->
-    <WheelPicker
-      :show="percentPickerShow"
-      :value="percentPickerValue"
-      :range="percentRange"
-      title="选择比例"
-      @confirm="onPercentConfirm"
-      @cancel="percentPickerShow = false"
-    />
-
     <!-- 全局数字键盘（单例）：由 main.js 全局注册 -->
     <amount-keyboard />
     <Toast />
@@ -307,7 +311,7 @@ import { formatFen } from "@/utils/money.js";
 import { cdn } from "@/utils/cdn.js";
 import NumInput from "@/components/NumInput.vue";
 import PageHeader from "@/components/PageHeader.vue";
-import WheelPicker from "@/components/WheelPicker.vue";
+import TickRuler from "@/components/TickRuler.vue";
 import GlassActionBar from "@/components/GlassActionBar.vue";
 import BottomSheetModal from "@/components/BottomSheetModal.vue";
 import { todayDateKey } from "@/utils/date.js";
@@ -582,6 +586,19 @@ const amountFen = computed(() => Math.round((Number(amountInput.value) || 0) * 1
 const remainText = computed(() =>
   formatFen(Math.max(0, remainingFen.value - amountFen.value))
 );
+// 当前金额对应的比例：基于 amountInput（拖动中也实时更新），供比例输入框和刻度尺实时展示
+const percentOf = (yuan) => {
+  if (maxYuan.value <= 0) return 0;
+  const y = Number(yuan) || 0;
+  return Math.max(0, Math.min(100, Math.round((y / maxYuan.value) * 100)));
+};
+const percentFromAmount = computed(() => percentOf(amountInput.value));
+// 金额变化时同步比例输入框与刻度尺（实时）
+const syncPercentLive = (yuan) => {
+  const p = percentOf(yuan);
+  percentIndex.value = p;
+  percentInput.value = String(p);
+};
 
 // 金额输入框样式（透传给 NumInput 的 inline style，保证小程序里稳定生效、不被裁切）
 const amountInputStyle = {
@@ -601,10 +618,9 @@ const clampAmount = (yuan) => {
 };
 const setAmountYuan = (yuan) => {
   const v = clampAmount(yuan);
-  percentIndex.value = -1;
-  percentInput.value = "";
   amountYuan.value = v;
   amountInput.value = v ? String(v) : "";
+  syncPercentLive(v);
 };
 // 拖动中：只更新显示数字，不动 :value
 // （小程序 slider 在拖动时频繁 setData value 会与原生手势竞争，导致滑块 thumb 停在旧位置）
@@ -612,9 +628,8 @@ const onSliderChanging = (e) => {
   let v = Math.floor(Number(e.detail.value) || 0);
   if (v < 0) v = 0;
   if (v > maxYuan.value) v = maxYuan.value;
-  percentIndex.value = -1;
-  percentInput.value = "";
   amountInput.value = v ? String(v) : "";
+  syncPercentLive(v);
 };
 // 松手：同步滑块位置与数字
 const onSliderChange = (e) => setAmountYuan(e.detail.value);
@@ -626,27 +641,19 @@ watch(amountYuan, () => {
 // 用户输入（NumInput 已清洗/钳制）：同步滑条位置
 const onNumChange = ({ yuan }) => {
   amountYuan.value = Math.floor(yuan);
+  syncPercentLive(amountYuan.value);
 };
 const setAmountMax = () => setAmountYuan(maxYuan.value);
 
-const percentRange = Array.from({ length: 100 }, (_, i) => `${i}%`);
-const percentPickerValue = computed(() =>
-  percentIndex.value < 0 ? 0 : percentIndex.value
-);
 const applyPercent = (i) => {
   setAmountYuan(Math.floor((maxYuan.value * i) / 100));
   percentIndex.value = i;
   percentInput.value = String(i);
 };
-// 自定义比例滚轮选择
-const percentPickerShow = ref(false);
-const openPercentPicker = () => {
-  percentPickerShow.value = true;
-};
-const onPercentConfirm = (i) => {
-  percentPickerShow.value = false;
-  applyPercent(i);
-};
+// 内联刻度尺：点击 % 展开/收起
+const rulerOpen = ref(false);
+const rulerValue = computed(() => percentFromAmount.value);
+const onRulerChange = (v) => applyPercent(v);
 // 手动输入 0~99，超出范围自动收敛到边界值
 const onPercentInput = (e) => {
   const digits = String(e.detail.value || "").replace(/[^\d]/g, "");
@@ -655,7 +662,7 @@ const onPercentInput = (e) => {
     percentInput.value = "";
     return;
   }
-  const n = Math.min(99, parseInt(digits, 10));
+  const n = Math.min(100, parseInt(digits, 10));
   applyPercent(n);
 };
 
@@ -1115,6 +1122,17 @@ onMounted(async () => {
   line-height: 1;
   color: var(--g5);
   opacity: 0.65;
+  transition: transform 0.2s;
+}
+.combo-caret-open {
+  transform: rotate(180deg);
+}
+/* 内联比例刻度尺面板 */
+.percent-ruler {
+  margin: 4rpx 0 8rpx;
+  padding: 20rpx 0 6rpx;
+  border-radius: 28rpx;
+  background: var(--sa-green-soft);
 }
 .amount-input-row {
   display: flex;

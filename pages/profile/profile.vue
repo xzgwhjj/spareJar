@@ -1463,9 +1463,9 @@ async function exportData() {
 
 /* Sheet */
 .sheet-overlay {
+    @include sj-glass-mask;
   position: fixed;
   inset: 0;
-  background: rgba(0, 0, 0, 0.35);
   z-index: 300;
   display: flex;
   align-items: flex-end;

@@ -345,7 +345,7 @@ function onConfirm() {
 .drp-overlay {
   position: fixed;
   inset: 0;
-  background: rgba(0, 0, 0, 0.45);
+  @include sj-glass-mask;
   z-index: 400;
   display: flex;
   align-items: flex-end;

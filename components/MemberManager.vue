@@ -456,10 +456,10 @@ export default {
 
 <style scoped lang="scss">
 .mask {
+    @include sj-glass-mask;
   @include sj-theme-css-vars;
   position: fixed;
   inset: 0;
-  background: rgba(0, 0, 0, 0.4);
   z-index: 100;
   display: flex;
   align-items: flex-end;
@@ -589,9 +589,9 @@ export default {
   padding: 60rpx 0;
 }
 .form-mask {
+    @include sj-glass-mask;
   position: fixed;
   inset: 0;
-  background: rgba(0, 0, 0, 0.4);
   z-index: 200;
   display: flex;
   align-items: center;

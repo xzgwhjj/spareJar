@@ -1,9 +1,9 @@
 /* 新建/编辑账本弹窗共享样式（从 ledger.vue 抽出，供 NewLedgerDialog / EditLedgerDialog 复用） */
 
 .sheet-overlay {
+    @include sj-glass-mask;
   position: fixed;
   inset: 0;
-  background: rgba(0, 0, 0, 0.35);
   z-index: 300;
   @include sj-flex-center;
   align-items: flex-end;

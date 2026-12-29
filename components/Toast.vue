@@ -362,18 +362,19 @@ onUnmounted(() => {
 
 /* loading 遮罩：轻微冰蓝薄雾，不遮挡阅读 */
 .gtoast-mask {
+    @include sj-glass-mask;
   position: absolute;
   top: 0;
   left: 0;
   right: 0;
   bottom: 0;
   pointer-events: auto;
-  background: rgba(236, 246, 255, 0.35);
 }
 
 /* 展开态全屏遮罩：透明但可点，点任意空白收起。z-index 10 低于卡片(最高50)，
    卡片与横滑不受影响；仅极淡压暗让"展开聚焦"有层次 */
 .gtoast-backdrop {
+    @include sj-glass-mask;
   position: absolute;
   top: 0;
   left: 0;
@@ -381,7 +382,6 @@ onUnmounted(() => {
   bottom: 0;
   z-index: 10;
   pointer-events: auto;
-  background: rgba(16, 28, 38, 0.06);
 }
 
 .gtoast-stack {

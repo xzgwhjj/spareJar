@@ -2027,9 +2027,9 @@ onShow(refresh);
 }
 
 .sheet-overlay {
+    @include sj-glass-mask;
   position: fixed;
   inset: 0;
-  background: rgba(15, 28, 20, 0.45);
   z-index: 50;
   display: flex;
   align-items: flex-end;

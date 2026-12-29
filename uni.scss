@@ -428,3 +428,16 @@ $sj-shadow-light: 0 2rpx 12rpx 0 rgba(0, 0, 0, 0.1) !default; // 通用浅色阴
   -webkit-backdrop-filter: blur($blur);
   border: 2rpx solid $border;
 }
+
+// 液态玻璃遮罩：白亮通透 + 轻模糊，底层清晰可辨（用于所有弹窗/浮层遮罩层，全局统一）
+@mixin sj-glass-mask {
+  background: linear-gradient(
+      135deg,
+      rgba(255, 255, 255, 0.58) 0%,
+      rgba(255, 255, 255, 0.4) 45%,
+      rgba(216, 236, 255, 0.5) 100%
+    ),
+    rgba(255, 255, 255, 0.22);
+  backdrop-filter: blur(2rpx) saturate(135%) contrast(1.02);
+  -webkit-backdrop-filter: blur(2rpx) saturate(135%) contrast(1.02);
+}

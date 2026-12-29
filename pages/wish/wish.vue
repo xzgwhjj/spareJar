@@ -3178,11 +3178,10 @@ const doSavings = async () => {
   }
 
   .sheet-overlay {
+    @include sj-glass-mask;
     position: fixed;
     inset: 0;
     // background: rgba(0, 0, 0, 0.35);
-    backdrop-filter: blur(4rpx);
-    -webkit-backdrop-filter: blur(4rpx);
     z-index: 200;
     display: flex;
     align-items: flex-end;
@@ -3357,9 +3356,9 @@ const doSavings = async () => {
   }
 
   .cp-overlay {
+    @include sj-glass-mask;
     position: fixed;
     inset: 0;
-    background: rgba(0, 0, 0, 0.45);
     display: flex;
     align-items: center;
     justify-content: center;
