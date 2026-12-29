@@ -141,7 +141,7 @@ $uni-font-size-paragraph:15px;
 // $sj-g8: #2B3399 !default;   // 最深品牌色（静海流光靛蓝）
 
 
-$sj-g0: #FDF6E9 !default;   // 页面大背景，海盐椰奶奶油白
+$sj-g0: #f7fbfd !default;   // 页面大背景，海盐椰奶奶油白
 $sj-g1: #e4f5fd !default;   // 卡片、弹窗底色
 $sj-g2: #d9f5ff !default;   // 浅分割线、玻璃描边
 $sj-g2-0: #d6edfb !default; // 输入框底色、弱悬浮态
@@ -149,6 +149,7 @@ $sj-g2-1: #B8E4FF !default; // 品牌基准色，装饰/渐变/次级边框
 $sj-g3: #9fdbfd !default;   // 中等强调、次要按钮底色
 $sj-g4: #94d5fd !default;   // 主按钮悬浮态 hover
 $sj-g5: #69befe !default;   // 主操作按钮色（海盐金桔主蓝）
+$sj-mint: #82E5BC !default; // 薄荷绿（存款池等强调色）
 $sj-g6: #5bb9f6 !default;   // 主按钮按下态 active
 $sj-g7: #43aef6 !default;   // 深色链接、强强调文字
 $sj-g8: #379ee3 !default;   // 最深品牌色（静海流光靛蓝）b8e4ff
@@ -294,6 +295,7 @@ $sj-shadow-light: 0 2rpx 12rpx 0 rgba(0, 0, 0, 0.1) !default; // 通用浅色阴
   --g3: #{$sj-g3};
   --g4: #{$sj-g4};
   --g5: #{$sj-g5};
+  --mint: #{$sj-mint};
   --g6: #{$sj-g6};
   --g7: #{$sj-g7};
   --g8: #{$sj-g8};

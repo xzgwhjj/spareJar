@@ -160,7 +160,18 @@ async function listBudgetTransfers(userId, periodType, periodKey, limit = 200) {
     .orderBy('created_at', 'desc')
     .limit(limit)
     .get()
-  return res.data || []
+  const rows = res.data || []
+  // 聚合「该笔转出是否已被取回」，前端历史页据此展示「已取回」。
+  // 取回记录(in)的 ref_out_id 精确指向被取回的转出 _id；老数据无该字段则按未取回处理。
+  // 取回记录按时间倒序必在对应转出之前，故同批数据内聚合即可覆盖 limit 内的所有转出。
+  const retrievedIds = new Set()
+  rows.forEach((l) => {
+    if (l.direction === 'in' && l.ref_out_id) retrievedIds.add(l.ref_out_id)
+  })
+  rows.forEach((l) => {
+    if (l.direction === 'out') l.retrieved = retrievedIds.has(l._id)
+  })
+  return rows
 }
 
 /** 读本期池状态 {pool, consumed, movedOut, remaining}（优先最近日结，无则用 settings 基池+上期结转） */

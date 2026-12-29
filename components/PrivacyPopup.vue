@@ -1,12 +1,12 @@
 <template>
   <view v-if="state.show" class="privacy-overlay" @click.stop>
-    <!-- 插画（CDN 占位：小狗双手扶卡牌向下看；待替换正式插画） -->
-    <image
-      class="privacy-illus"
-      :src="cdn('/app_static/images/icon_privacy.png')"
-      mode="aspectFit"
-    />
     <view class="privacy-card">
+      <!-- 顶部插画：居中叠加在卡片上边缘 -->
+      <image
+        class="privacy-illus"
+        :src="cdn('/app_static/images/icon_privacy_protection.png')"
+        mode="aspectFit"
+      />
       <!-- 标题 -->
       <view class="privacy-header">
         <text class="privacy-title">用户隐私保护提示</text>
@@ -17,8 +17,9 @@
         <text class="privacy-text">
           感谢您使用本应用，您使用本应用的服务之前请仔细阅读并同意
           <text class="privacy-link" @click="openContract">{{ state.contractName }}</text>
-          。当您点击同意并开始使用产品服务时，即表示你已理解并同意该条款内容，该条款将对您产生法律约束力。如您拒绝，将无法使用相应服务。
+          。当您点击同意并开始使用产品服务时，即表示你已理解并同意该条款内容，该条款将对您产生法律约束力。
         </text>
+        <text class="privacy-note">如您拒绝，将无法使用相应服务</text>
       </view>
 
       <!-- 按钮区 -->
@@ -77,22 +78,27 @@ function openContract() {
 }
 
 .privacy-illus {
-  width: 240rpx;
-  height: 240rpx;
-  margin-bottom: 20rpx;
+  position: absolute;
+  top: -96rpx; // 露出卡片顶边约 96rpx，其余压在卡片内
+  left: 50%;
+  transform: translateX(-50%);
+  width: 200rpx;
+  height: 166rpx; // 按图 300x249 比例
+  z-index: 2;
 }
 
 .privacy-card {
+  position: relative; // 插画绝对定位的参照
   transform: translateY(-65rpx);
-  width: 630rpx;
-  max-width: 90vw;
-  padding: 48rpx 40rpx 36rpx;
+  width: 580rpx;
+  max-width: 86vw;
+  padding: 88rpx 40rpx 32rpx; // 顶部留白给叠加的插画（标题再上移）
   border-radius: 32rpx;
   background: rgba(255, 255, 255, 0.96);
   backdrop-filter: blur(24rpx);
   -webkit-backdrop-filter: blur(24rpx);
   border: 2rpx solid rgba(255, 255, 255, 0.9);
-  box-shadow: 0 16rpx 64rpx rgba(0, 0, 0, 0.12), 0 4rpx 16rpx rgba(var(--brand-rgb), 0.08);
+  box-shadow: 0 16rpx 64rpx rgba(0, 0, 0, 0.12), 0 4rpx 16rpx rgba(105, 190, 254, 0.12);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -102,7 +108,7 @@ function openContract() {
   display: flex;
   align-items: center;
   gap: 12rpx;
-  margin-bottom: 28rpx;
+  margin-bottom: 36rpx; // 标题上移后，拉开标题与正文距离（正文下移）
 }
 
 .privacy-icon {
@@ -123,9 +129,19 @@ function openContract() {
 .privacy-text {
   font-size: 26rpx;
   color: var(--ink3);
-  line-height: 1.7;
-  text-align: center;
+  line-height: 1.8;
+  text-align: justify; // 两端对齐：每行左右边缘齐整，避免居中造成的锯齿
+  text-align-last: left; // 末行左对齐（末行不拉伸，避免最后一行被拉开）
   display: block;
+}
+
+.privacy-note {
+  display: block;
+  margin-top: 12rpx;
+  font-size: 24rpx;
+  color: var(--ink4);
+  text-align: left;
+  line-height: 1.6;
 }
 
 .privacy-link {
@@ -151,9 +167,8 @@ function openContract() {
 }
 
 .privacy-btn.cancel {
-  background: rgba(var(--g2-rgb), 0.35);
-  border: 2rpx solid rgba(var(--g2-rgb), 0.45);
-  --g2-rgb: 194, 242, 200;
+  background: var(--g0);
+  border: 2rpx solid var(--g1);
 }
 
 .privacy-cancel-text {
@@ -167,7 +182,7 @@ function openContract() {
   background: linear-gradient(135deg, var(--g4), var(--g5)) !important;
   color: #fff;
   border: none !important;
-  box-shadow: 0 8rpx 28rpx rgba(var(--brand-rgb), 0.28);
+  box-shadow: 0 8rpx 28rpx rgba(105, 190, 254, 0.32);
 }
 
 /* 覆盖 uni-app button 默认样式 */

@@ -9,20 +9,9 @@ const ledger = require('./ledger')
 const {
   PRESET_EXPENSE_CATEGORIES,
   PRESET_INCOME_CATEGORIES,
-  CDN_BASE,
   categoryIconPath,
-  DEFAULT_AVATAR_IMAGES
+  randomDefaultAvatarUrl
 } = require('../core/constants')
-
-/**
- * 新用户默认头像：从预设池随机取一张，返回完整 CDN URL。
- * 仅在新用户建档时调用一次并落库，之后 initUser 幂等读取已有文档，头像固定不变。
- * 存完整 https:// 地址：profile.vue 直接把 avatar_url 当 URL 渲染，不解析相对路径。
- */
-function pickDefaultAvatarUrl() {
-  const name = DEFAULT_AVATAR_IMAGES[Math.floor(Math.random() * DEFAULT_AVATAR_IMAGES.length)]
-  return `${CDN_BASE}/app_static/images/${name}`
-}
 
 async function updateOnboarding(userId, step, done) {
   const db = getDb()
@@ -197,8 +186,9 @@ async function initUser(userId, profile = {}) {
     userDoc = {
       user_id: userId,
       nickname: profile.nickname || '',
-      // 注册建档时随机分配一张默认头像；若前端显式传入 avatar_url 则优先使用
-      avatar_url: profile.avatar_url || pickDefaultAvatarUrl(),
+      // 新用户注册随机分配一张默认头像（icon_avatar1~16.png）并落库；
+      // 若接口能读到头像（profile.avatar_url，如第三方授权头像）则优先使用
+      avatar_url: profile.avatar_url || randomDefaultAvatarUrl(),
       timezone: profile.timezone || 'Asia/Shanghai',
       onboarding_done: false,
       onboarding_step: 0,
@@ -311,69 +301,69 @@ async function initUser(userId, profile = {}) {
 
   const masterLedger = await ledger.ensureMasterLedger(userId)
 
-  // 预置分类：按 type+name 去重，重复登录不会插入重复分类
+  // 预置分类：确定性 _id + 按 type+name 就地收敛，彻底幂等，不依赖云端唯一索引。
+  // _id = preset_<user_id>_<type>_<name>，同一分类的 _id 恒定：并发 add 撞主键直接抛
+  // duplicate，天然去重；老用户已有的随机 _id 同名分类则原地更新（不新增），避免重复。
   const existingCats = await getDb().collection('categories')
     .where({ user_id: userId })
     .field({ name: true, type: true, is_system: true, is_hidden: true, icon: true, icon_type: true, icon_url: true, sort_order: true, _id: true })
     .limit(1000)
     .get()
-  const have = new Set()
+  // name -> 已有 doc（含随机 _id 的老分类），用于就地更新
+  const haveMap = new Map()
   for (const c of (existingCats.data || [])) {
-    have.add(`${c.type}:${c.name}`)
+    haveMap.set(`${c.type}:${c.name}`, c)
   }
-  const categoryDocs = []
-  for (const c of PRESET_EXPENSE_CATEGORIES) {
-    if (have.has(`expense:${c.name}`)) continue
-    categoryDocs.push({
-      user_id: userId, type: 'expense', name: c.name, icon: c.icon, desc: '',
-      icon_type: 'image', icon_url: categoryIconPath(c.icon_file),
+  const presetDefs = [
+    ...PRESET_EXPENSE_CATEGORIES.map((c) => ({ ...c, type: 'expense' })),
+    ...PRESET_INCOME_CATEGORIES.map((c) => ({ ...c, type: 'income' })),
+  ]
+  const presetKeys = new Set(presetDefs.map((c) => `${c.type}:${c.name}`))
+  for (const c of presetDefs) {
+    const key = `${c.type}:${c.name}`
+    const iconUrl = categoryIconPath(c.icon_file)
+    const exist = haveMap.get(key)
+    if (exist) {
+      // 已存在：就地同步图标/排序/可见性与确定性归属（保持原 _id，不动历史账单引用）
+      const patch = {}
+      if (exist.is_hidden !== false) patch.is_hidden = false
+      if (exist.icon !== c.icon) patch.icon = c.icon
+      if (exist.icon_type !== 'image') patch.icon_type = 'image'
+      if (exist.icon_url !== iconUrl) patch.icon_url = iconUrl
+      if (exist.sort_order !== c.sort_order) patch.sort_order = c.sort_order
+      if (exist.is_system !== true) patch.is_system = true
+      if (Object.keys(patch).length) {
+        try {
+          await getDb().collection('categories').doc(exist._id).update(patch)
+        } catch (e) {
+          console.warn('[initUser] sync preset failed', exist._id, e)
+        }
+      }
+      continue
+    }
+    // 不存在：用确定性 _id 插入（_id 恒定 => 并发 add 撞主键天然幂等）
+    const doc = {
+      _id: `preset_${userId}_${c.type}_${c.name}`,
+      user_id: userId, type: c.type, name: c.name, icon: c.icon, desc: '',
+      icon_type: 'image', icon_url: iconUrl,
       is_system: true, is_hidden: false, sort_order: c.sort_order, merged_to_id: null, created_at: ts
-    })
-  }
-  for (const c of PRESET_INCOME_CATEGORIES) {
-    if (have.has(`income:${c.name}`)) continue
-    categoryDocs.push({
-      user_id: userId, type: 'income', name: c.name, icon: c.icon, desc: '',
-      icon_type: 'image', icon_url: categoryIconPath(c.icon_file),
-      is_system: true, is_hidden: false, sort_order: c.sort_order, merged_to_id: null, created_at: ts
-    })
-  }
-  for (const doc of categoryDocs) {
+    }
     try {
       await getDb().collection('categories').add(doc)
     } catch (err) {
-      // 并发 initUser 已插入同名分类：幂等跳过
+      // 并发 initUser 用同一 _id 抢先插入：幂等跳过（确定性 _id 保证撞的是主键）
       if (!isDuplicateKeyError(err)) throw err
     }
   }
-
-  // 临时迁移（测试阶段）：把旧的预置分类收敛到新清单（支出 15 类 + 收入 13 类）。
-  // 只处理 is_system:true 的预置分类：命中新清单的同步 icon/icon_url/sort_order 并确保可见；
-  // 多余的软隐藏（历史账单仍可经 allCategories include_hidden 回显，不会丢引用）。
-  // 自定义分类一律不动。幂等，重复登录无副作用；清单稳定后可删掉本段。
-  const targetByType = {
-    expense: new Map(PRESET_EXPENSE_CATEGORIES.map((c) => [c.name, { icon: c.icon, icon_url: categoryIconPath(c.icon_file), sort_order: c.sort_order }])),
-    income: new Map(PRESET_INCOME_CATEGORIES.map((c) => [c.name, { icon: c.icon, icon_url: categoryIconPath(c.icon_file), sort_order: c.sort_order }])),
-  }
+  // 收敛：不在当前清单的旧版系统预置分类软隐藏（保留历史账单引用，仅不再可选）。
+  // 幂等，重复登录无副作用；清单升级时旧分类自动退场。
   for (const c of (existingCats.data || [])) {
-    if (!c.is_system || !targetByType[c.type]) continue
-    const target = targetByType[c.type].get(c.name)
-    const patch = {}
-    if (target) {
-      if (c.is_hidden !== false) patch.is_hidden = false
-      if (c.icon !== target.icon) patch.icon = target.icon
-      // 已存在的旧分类（含刚重置过的）补齐 CDN 图标，不用再点一次重置按钮
-      if (c.icon_type !== 'image') patch.icon_type = 'image'
-      if (c.icon_url !== target.icon_url) patch.icon_url = target.icon_url
-      if (c.sort_order !== target.sort_order) patch.sort_order = target.sort_order
-    } else if (c.is_hidden !== true) {
-      patch.is_hidden = true
-    }
-    if (Object.keys(patch).length === 0) continue
+    if (c.is_system !== true || presetKeys.has(`${c.type}:${c.name}`)) continue
+    if (c.is_hidden === true) continue
     try {
-      await getDb().collection('categories').doc(c._id).update(patch)
+      await getDb().collection('categories').doc(c._id).update({ is_hidden: true, updated_at: ts })
     } catch (e) {
-      console.warn('[initUser] converge preset categories failed', c._id, e)
+      console.warn('[initUser] hide stale preset failed', c._id, e)
     }
   }
 
@@ -747,8 +737,106 @@ async function ensureUserSettings(userId) {
   return getDocByUser('user_settings', userId)
 }
 
+/**
+ * 一键清理当前用户的重复 / 旧版残留分类（数据修复用，幂等可重复执行）。
+ * 1) 按 (type, name) 分组，组内多条时保留「可见 > 被引用多 > 创建早」的一条；
+ * 2) 删副本前把指向它的 transactions / stickers 引用重定向到保留项，避免历史账单分类悬空；
+ * 3) 旧版残留（系统预置 + 已隐藏 + 不在当前清单 + 无任何引用）直接删除；
+ *    有引用的隐藏分类保留，历史账单仍能回显分类名。
+ */
+async function cleanupDuplicateCategories(userId) {
+  const _db = getDb()
+  const $ = _db.command.aggregate
+  const ts = nowTs()
+
+  const cats = (await _db.collection('categories').where({ user_id: userId }).limit(1000).get()).data || []
+  const result = { total: cats.length, duplicateGroups: 0, deletedDuplicates: 0, removedOrphan: 0, redirectedTx: 0, redirectedSticker: 0, errors: 0 }
+  if (!cats.length) return result
+
+  // 按 type:name 分组
+  const groups = new Map()
+  for (const c of cats) {
+    const k = `${c.type}:${c.name}`
+    if (!groups.has(k)) groups.set(k, [])
+    groups.get(k).push(c)
+  }
+
+  // 统计每个分类被账单 / 贴纸引用的次数
+  const usage = {}
+  const ids = cats.map((c) => c._id)
+  for (let i = 0; i < ids.length; i += 500) {
+    const batch = ids.slice(i, i + 500)
+    for (const col of ['transactions', 'stickers']) {
+      const agg = await _db.collection(col).aggregate()
+        .match({ user_id: userId, category_id: { $in: batch } })
+        .group({ _id: '$category_id', count: { $sum: 1 } })
+        .end()
+      for (const row of (agg.data || [])) {
+        const k = String(row._id)
+        usage[k] = (usage[k] || 0) + row.count
+      }
+    }
+  }
+
+  const deletedIds = new Set()
+  // 1)+2) 同名重复去重
+  for (const [key, list] of groups) {
+    if (list.length <= 1) continue
+    result.duplicateGroups++
+    const sorted = list.slice().sort((a, b) => {
+      const va = a.is_hidden === true ? 0 : 1
+      const vb = b.is_hidden === true ? 0 : 1
+      if (va !== vb) return vb - va
+      const ua = usage[String(a._id)] || 0
+      const ub = usage[String(b._id)] || 0
+      if (ua !== ub) return ub - ua
+      return String(a.created_at || '').localeCompare(String(b.created_at || ''))
+    })
+    const keeper = sorted[0]
+    for (const dup of sorted.slice(1)) {
+      try {
+        const txRes = await _db.collection('transactions')
+          .where({ user_id: userId, category_id: dup._id })
+          .update({ category_id: keeper._id, updated_at: ts })
+        result.redirectedTx += txRes.updated || 0
+        const stRes = await _db.collection('stickers')
+          .where({ user_id: userId, category_id: dup._id })
+          .update({ category_id: keeper._id, updated_at: ts })
+        result.redirectedSticker += stRes.updated || 0
+        await _db.collection('categories').doc(dup._id).remove()
+        deletedIds.add(dup._id)
+        result.deletedDuplicates++
+      } catch (e) {
+        result.errors++
+        console.warn('[cleanupDuplicateCategories] remove dup failed', dup._id, e)
+      }
+    }
+  }
+
+  // 3) 孤立旧版预置分类：系统 + 隐藏 + 不在当前清单 + 无引用 → 删除
+  const presetKeys = new Set([
+    ...PRESET_EXPENSE_CATEGORIES.map((c) => `expense:${c.name}`),
+    ...PRESET_INCOME_CATEGORIES.map((c) => `income:${c.name}`),
+  ])
+  for (const c of cats) {
+    if (c.is_system !== true || c.is_hidden !== true) continue
+    if (deletedIds.has(c._id) || presetKeys.has(`${c.type}:${c.name}`)) continue
+    if ((usage[String(c._id)] || 0) > 0) continue
+    try {
+      await _db.collection('categories').doc(c._id).remove()
+      result.removedOrphan++
+    } catch (e) {
+      result.errors++
+      console.warn('[cleanupDuplicateCategories] remove orphan failed', c._id, e)
+    }
+  }
+
+  return result
+}
+
 module.exports = {
   updateOnboarding,
+  cleanupDuplicateCategories,
   getUserCreatedDateKey,
   auditPreAccountSettlements,
   cleanPreAccountSettlements,

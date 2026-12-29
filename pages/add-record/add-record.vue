@@ -1,7 +1,11 @@
 <template>
   <view class="add-record-page" data-cmp="AddRecordPage">
-    <!-- 顶部栏 -->
-    <PageHeader :title="pageTitle" @back="goBack" />
+    <!-- 顶部栏：fixed 吸顶 + 液态玻璃（首页 TopBar 同款），滚动时始终固定在顶部 -->
+    <view class="topbar-glass" :class="{ 'is-scrolled': topbarScrolled }">
+      <PageHeader :title="pageTitle" @back="goBack" />
+    </view>
+    <!-- 占位：fixed 不占流，撑出顶栏真实高度把下方内容顶下去 -->
+    <view class="topbar-placeholder" :style="{ height: topbarH + 'px' }" />
 
     <!-- 固定顶部：类型 + 金额 + 备注 -->
     <view class="fixed-top">
@@ -26,181 +30,42 @@
         >
         <view class="type-indicator" />
       </view>
-      <!-- 类型切换栏下方的装饰图 + 可交互热点（1:1 正方形，aspectFit 精确贴合） -->
-      <view class="gm-wrap">
-        <image
-          class="type-bottom-icon"
-          :src="cdn('/app_static/images/icon_goods_machine.png')"
-          mode="aspectFit"
-          @click="closeHotspot()"
-        />
-
-        <!-- 热点标记：呼吸动效提示可点 -->
+      <!-- 分类网格（V1 稿：4 列网格 + 选中浮起 + 今日已花气泡，第 8 格「更多」打开全部分类弹层） -->
+      <view class="cat-grid-v1">
         <view
-          v-for="h in HOTSPOTS"
-          :key="h.key"
-          class="gm-dot"
-          :class="{ on: activeHotspot === h.key, filled: hotspotFilled(h.key) }"
-          :style="{ left: h.x + '%', top: h.y + '%' }"
-          @click.stop="toggleHotspot(h.key)"
+          v-for="c in gridCats"
+          :key="c._id"
+          class="cat-cell"
+          :class="{ on: draft.categoryId === c._id }"
+          @click="pickGridCat(c._id)"
         >
-          <view class="gm-dot-core" />
-        </view>
-
-        <!-- 光点名称：常驻标注在光点正上方 -->
-        <view
-          v-for="h in HOTSPOTS"
-          :key="'c-' + h.key"
-          class="gm-callout"
-          :style="{ left: h.x + '%', top: h.y + '%' }"
-        >
-          <text class="gm-callout-label glass-thin">{{ h.label }}</text>
-        </view>
-
-        <!-- 气泡② 付款账户：紧凑单选（不关联 / 日常 / 负债） -->
-        <view
-          v-if="activeHotspot === 'account'"
-          class="gm-pop gm-pop--below glass-thin"
-          :style="hotspotStyle('account')"
-          @click.stop
-        >
-          <view class="gm-pop-head">
-            <text class="gm-pop-title">付款账户</text>
-            <text class="gm-pop-close" @click="closeHotspot">×</text>
+          <view v-if="catSpentToday[c._id]" class="cat-cell-bubble">
+            ¥{{ catSpentToday[c._id] }}
           </view>
-          <scroll-view scroll-y enhanced :show-scrollbar="false" class="gm-acc-scroll">
-            <view
-              class="gm-acc-item"
-              :class="{ on: !draft.accountId }"
-              @click="pickAccount('')"
-            >
-              <text class="gm-acc-name">不关联</text>
-              <text v-if="!draft.accountId" class="gm-acc-check">✓</text>
-            </view>
-            <view
-              v-for="acc in dailyAccounts"
-              :key="acc._id"
-              class="gm-acc-item"
-              :class="{ on: draft.accountId === acc._id }"
-              @click="pickAccount(acc._id)"
-            >
-              <image class="gm-acc-icon" :src="acc.icon" mode="aspectFit" />
-              <text class="gm-acc-name">{{ acc.name }}</text>
-              <text v-if="draft.accountId === acc._id" class="gm-acc-check">✓</text>
-            </view>
-            <view
-              v-for="acc in liabilityAccounts"
-              :key="'l-' + acc._id"
-              class="gm-acc-item liability"
-              :class="{ on: draft.accountId === acc._id }"
-              @click="pickAccount(acc._id)"
-            >
-              <image class="gm-acc-icon" :src="acc.icon" mode="aspectFit" />
-              <text class="gm-acc-name">{{ acc.name }}</text>
-              <text class="gm-acc-sub">欠 {{ fenToYuanString(acc.balance) }}</text>
-              <text v-if="draft.accountId === acc._id" class="gm-acc-check">✓</text>
-            </view>
-          </scroll-view>
-        </view>
-
-        <!-- 气泡③ 凭证图片（对应机器吐出的小票） -->
-        <view
-          v-if="activeHotspot === 'receipt'"
-          class="gm-pop gm-pop--above glass-thin"
-          :style="hotspotStyle('receipt')"
-          @click.stop
-        >
-          <view class="gm-pop-head">
-            <text class="gm-pop-title">凭证图片</text>
-            <text class="gm-pop-close" @click="closeHotspot">×</text>
-          </view>
-          <view class="gm-img-row">
-            <view v-for="(img, idx) in draft.imageUrls" :key="idx" class="gm-img-thumb">
-              <image :src="cloud.display(img)" mode="aspectFill" class="gm-img" />
-              <view class="gm-img-remove" @click.stop="removeImage(idx)">×</view>
-            </view>
-            <view
-              v-if="draft.imageUrls.length < 9"
-              class="gm-img-add"
-              @click="chooseImages"
-            >
-              <text class="gm-img-add-plus">＋</text>
-              <text class="gm-img-add-text">{{ uploading ? "上传中" : "添加" }}</text>
-            </view>
-          </view>
-        </view>
-
-        <!-- 气泡④ 账本分类（对应橱窗商品） -->
-        <view
-          v-if="activeHotspot === 'category'"
-          class="gm-pop gm-pop--below glass-thin"
-          :style="hotspotStyle('category')"
-          @click.stop
-        >
-          <view class="gm-pop-head">
-            <text class="gm-pop-title">分类</text>
-            <text class="gm-pop-close" @click="closeHotspot">×</text>
-          </view>
-          <view v-if="selectedCategory" class="gm-cat-current">
+          <view class="cat-ic">
             <image
-              class="gm-cat-icon"
-              :src="cloud.display(resolveCover(selectedCategory.icon_url || selectedCategory.icon))"
+              v-if="c.icon_type === 'image' && c.icon_url"
+              class="cat-ic-img"
+              :src="cloud.display(resolveCover(catIcon3d(c.icon_url)))"
               mode="aspectFit"
             />
-            <text class="gm-cat-name">{{ selectedCategory.name }}</text>
+            <text v-else class="cat-ic-emoji">{{ c.icon }}</text>
           </view>
-          <view v-else class="gm-cat-empty">未选择分类</view>
-          <view
-            class="gm-pop-btn"
-            @click="openQuickEntry('category')"
-            >选择分类</view
-          >
+          <text class="cat-cell-name">{{ c.name }}</text>
         </view>
-
-        <!-- 气泡⑤ 日期（对应时间牌 / 键盘区） -->
-        <view
-          v-if="activeHotspot === 'date'"
-          class="gm-pop gm-pop--below glass-thin"
-          :style="hotspotStyle('date')"
-          @click.stop
-        >
-          <view class="gm-pop-head">
-            <text class="gm-pop-title">日期</text>
-            <text class="gm-pop-close" @click="closeHotspot">×</text>
+        <view class="cat-cell cat-cell--more" @click="openQuickEntry('category')">
+          <view class="cat-ic">
+            <image
+              class="cat-ic-img"
+              :src="cdn('/app_static/images/icon_more.png')"
+              mode="aspectFit"
+            />
           </view>
-          <text class="gm-date-val">{{ draft.dateKey }}</text>
-          <view
-            class="gm-pop-btn"
-            @click="datePickerShow = true"
-            >选择日期</view
-          >
-        </view>
-
-        <!-- 气泡⑥ 备注（对应机器上的手写便签） -->
-        <view
-          v-if="activeHotspot === 'note'"
-          class="gm-pop gm-pop--below glass-thin"
-          :style="hotspotStyle('note')"
-          @click.stop
-        >
-          <view class="gm-pop-head">
-            <text class="gm-pop-title">备注</text>
-            <text class="gm-pop-close" @click="closeHotspot">×</text>
-          </view>
-          <input
-            class="gm-note-input"
-            v-model="draft.note"
-            placeholder="添加备注…"
-            placeholder-class="gm-note-ph"
-            maxlength="200"
-          />
-          <view class="gm-pop-btn" @click="closeHotspot">完成</view>
+          <text class="cat-cell-name">更多</text>
         </view>
       </view>
-      <text class="gm-hint">点击机器上的光点，可查看或填写对应信息</text>
 
-      <!-- 待：弄个小狗在写的动画，只要不输入就停下，输入就写。 -->
-      <!-- 金额卡片 -->
+      <!-- 金额卡（V1 稿：玻璃折射环卡片，日期/账本/成员药丸并入卡内） -->
       <view class="amount-card">
         <view class="amount-line1">
           <text class="amount-symbol">¥</text>
@@ -219,9 +84,41 @@
           <!-- 隐藏尺子：按当前内容宽度动态决定 input 宽度 -->
           <text class="amount-input-mirror">{{ amountMirrorText }}</text>
         </view>
-        <text class="amount-upper" :class="{ placeholder: !amountInChinese }">{{
-          amountInChinese || "大写金额"
-        }}</text>
+        <view class="amount-upper-row">
+          <text class="amount-upper" :class="{ placeholder: !amountInChinese }">{{
+            amountInChinese || "大写金额"
+          }}</text>
+          <!-- 餐次入口：大写金额旁一个药丸，点击弹出餐次与热量弹窗 -->
+          <view v-if="mealEnabled" class="meal-entry" @click="quickPopup = 'meal'">
+            <text>{{ mealEntryLabel }}</text>
+          </view>
+        </view>
+        <view class="amount-chips">
+          <view class="amt-chip" @click="datePickerShow = true">
+            <image
+              class="amt-chip-icon"
+              :src="cdn('/app_static/images/icon_calendar.png')"
+              mode="aspectFit"
+            />
+            <text class="amt-chip-text">{{ draft.dateKey }}</text>
+          </view>
+          <view class="amt-chip" @click="ledgerPickerShow = true">
+            <image
+              class="amt-chip-avatar"
+              :src="ledgerCover || cdn('/app_static/images/default_cover_ledger_3x4.png')"
+              mode="aspectFill"
+            />
+            <text class="amt-chip-text">{{ ledgerNameOnly || "选择账本" }}</text>
+          </view>
+          <view class="amt-chip" @click="memberPickerShow = true">
+            <image
+              class="amt-chip-avatar"
+              :src="resolveAvatar(selfAvatar, cloud.display)"
+              mode="aspectFill"
+            />
+            <text class="amt-chip-text">{{ memberPillLabel }}</text>
+          </view>
+        </view>
         <view class="amount-line3">
           <text class="amount-type" :class="draft.type">{{ typeLabel }}</text>
           <view class="amount-tags">
@@ -248,59 +145,10 @@
           </view>
         </view>
       </view>
-
-      <!-- 底部叠加信息卡：横排药丸（日期 / 账本 / 成员） -->
-      <view class="info-card">
-        <view class="pill-row">
-          <!-- 日期药丸（点击弹日历选择） -->
-          <view class="pill pill-date" @click="datePickerShow = true">
-            <image
-              class="pill-icon"
-              :src="cdn('/app_static/images/icon_calendar.png')"
-              mode="aspectFit"
-            />
-            <text class="pill-text">{{ draft.dateKey }}</text>
-          </view>
-
-          <!-- 账本药丸（点击弹选择弹窗） -->
-          <view class="pill pill-date pill-ledger" @click="ledgerPickerShow = true">
-            <image
-              v-if="ledgerCover"
-              class="pill-avatar"
-              :src="ledgerCover"
-              mode="aspectFill"
-            />
-            <image
-              v-else
-              class="pill-avatar"
-              :src="cdn('/app_static/images/icon_cover.png')"
-              mode="aspectFill"
-            />
-            <text class="pill-ledger-name">{{ ledgerNameOnly || "选择账本" }}</text>
-          </view>
-
-          <!-- 成员药丸（默认显示自己，点击弹出成员多选） -->
-          <view class="pill pill-date pill-member" @click="memberPickerShow = true">
-            <image
-              v-if="selfAvatar"
-              class="pill-avatar"
-              :src="selfAvatar"
-              mode="aspectFill"
-            />
-            <image
-              v-else
-              class="pill-avatar"
-              :src="cdn('/app_static/images/icon_goal_flat.png')"
-              mode="aspectFit"
-            />
-            <text class="pill-text">{{ memberPillLabel }}</text>
-          </view>
-          <text v-if="!members.length" class="pill pill-member disabled">无成员</text>
-        </view>
-      </view>
     </view>
-    <!-- 备注 -->
+    <!-- 备注（V1 稿：玻璃输入框 + 图标座） -->
     <view class="info-note-row">
+      <view class="note-emoji"><text>📝</text></view>
       <input
         class="info-note-inline"
         v-model="draft.note"
@@ -310,25 +158,7 @@
       />
     </view>
 
-    <!-- 常驻餐次快捷入口：一步点标签直接进餐次编辑弹窗 -->
-    <view v-if="mealEnabled" class="meal-quick-bar">
-      <text class="meal-quick-title">餐次</text>
-      <scroll-view scroll-x enhanced :show-scrollbar="false" class="meal-quick-scroll">
-        <view class="meal-quick-row">
-          <view
-            v-for="mt in MEAL_TYPES"
-            :key="mt.id"
-            class="meal-quick-chip"
-            :class="{ active: mealEntered && draft.mealType === mt.id }"
-            @click="tapMealChip(mt)"
-          >
-            <text>{{ mt.label }}</text>
-          </view>
-        </view>
-      </scroll-view>
-    </view>
-
-    <!-- 快捷入口：账本分类 / 付款账户 / 餐次与热量 / 还款 -->
+    <!-- 快捷入口 2×2（V1 稿：白玻璃属性卡 + 蓝渐变图标座 + 箭头） -->
     <view class="quick-entries">
       <view
         class="q-entry"
@@ -336,21 +166,32 @@
         :key="i"
         @click="openQuickEntry(e.key)"
       >
-        <image class="q-thumb" :src="e.icon" mode="aspectFit" />
-        <!-- 右侧叠加：上方超出矩形的竖矩形 -->
-        <view class="q-tag" :style="{ background: e.tagBg }"></view>
-        <!-- 居左大字 -->
-        <text class="q-title">{{
-          e.key === "category" && selectedCategory ? selectedCategory.name : e.title
-        }}</text>
+        <view class="q-ic">
+          <image class="q-ic-img" :src="e.icon" mode="aspectFit" />
+        </view>
+        <view class="q-info">
+          <text class="q-title">{{
+            e.key === "category" && selectedCategory ? selectedCategory.name : e.title
+          }}</text>
+          <text class="q-sub">{{
+            e.key === "category"
+              ? selectedCategory
+                ? "已选择"
+                : "点击选择分类"
+              : e.key === "account"
+              ? accountLabel
+              : e.sub
+          }}</text>
+        </view>
+        <text class="q-arrow">›</text>
       </view>
     </view>
 
-    <!-- 凭证图片 & 拍照扫描记账（两个独立卡片，自动循环展开动画） -->
+    <!-- 凭证图片 & 拍照扫描记账（V1 稿：一冷一暖双卡，自动循环展开动画） -->
     <view class="scan-row">
-      <!-- 卡片一：凭证图片 -->
+      <!-- 卡片一：凭证图片（海盐蓝冷卡） -->
       <view
-        class="scan-banner scan-banner--green"
+        class="scan-banner scan-banner--img"
         :class="{ playing: scanPlaying }"
         @click="onScanBannerClick('image')"
       >
@@ -365,9 +206,9 @@
         </view>
       </view>
 
-      <!-- 卡片二：拍照扫描记账 -->
+      <!-- 卡片二：拍照扫描记账（奶油暖卡） -->
       <view
-        class="scan-banner scan-banner--green"
+        class="scan-banner scan-banner--ocr"
         :class="{ playing: scanPlaying }"
         @click="onScanBannerClick('scan')"
       >
@@ -453,7 +294,7 @@
             <image
               v-else
               class="sheet-item-icon"
-              :src="cdn('/app_static/images/icon_goal_flat.png')"
+              :src="DEFAULT_AVATAR"
               mode="aspectFit"
             />
             <text class="sheet-item-name"
@@ -505,7 +346,7 @@
                   <image
                     v-if="c.icon_type === 'image' && c.icon_url"
                     class="cat-emoji-img"
-                    :src="cloud.display(resolveCover(c.icon_url))"
+                    :src="cloud.display(resolveCover(catIcon3d(c.icon_url)))"
                     mode="aspectFit"
                   />
                   <text v-else class="cat-emoji">{{ c.icon }}</text>
@@ -637,10 +478,12 @@
     <!-- 快捷入口弹框：餐次与热量 -->
     <view
       v-if="quickPopup === 'meal' && isFoodMeal"
-      class="sheet-mask"
+      class="sheet-mask sheet-mask-glass"
       @click="closeQuickPopup"
     >
-      <view class="sheet" @click.stop>
+      <view class="sheet sheet-glass" @click.stop>
+        <!-- 液态玻璃下层装饰：透过半透明玻璃 + 模糊显出淡蓝水波，玻璃感才有内容可折射 -->
+        <image class="sheet-glass-deco" :src="GLASS_DECO_IMG" mode="widthFix" />
         <view class="sheet-title">餐次与热量</view>
         <scroll-view scroll-y enhanced :show-scrollbar="false" class="sheet-scroll">
           <view class="section-label">餐次</view>
@@ -1021,7 +864,27 @@ import {
   nextTick,
   watch,
 } from "vue";
-import { onShow as uniOnShow, onUnload } from "@dcloudio/uni-app";
+import { onShow as uniOnShow, onUnload, onPageScroll } from "@dcloudio/uni-app";
+
+// 顶栏 fixed 吸顶：测量真实高度（含状态区 padding），用等高占位把内容顶下去。
+// 默认兜底值（状态栏~44px + 胶囊行高~50px），测量成功会被真实值覆盖
+const topbarH = ref(94);
+// 页面滚动状态：滚动后顶栏下沿彩边淡入（同首页 TopBar）
+const topbarScrolled = ref(false);
+onPageScroll((e) => {
+  topbarScrolled.value = (e && e.scrollTop > 4) || false;
+});
+function measureTopbar() {
+  nextTick(() => {
+    try {
+      const query = uni.createSelectorQuery();
+      query.select(".topbar-glass").boundingClientRect((rect) => {
+        if (rect && rect.height > 0) topbarH.value = rect.height;
+      });
+      query.exec();
+    } catch (e) {}
+  });
+}
 import {
   useUserStore,
   loadStickers,
@@ -1045,11 +908,27 @@ import {
   getCloudTempUrl,
   getCloudTempUrls,
   createCloudImageResolver,
+  DEFAULT_AVATAR,
+  resolveAvatar,
 } from "@/utils/cdn.js";
 import { todayDateKey } from "@/utils/date.js";
 import PageHeader from "@/components/PageHeader.vue";
 
+// 分类图标取 3D 版本：在文件名的扩展名前插入 _3d（如 /app_static/x/cat.png → .../cat_3d.png）。
+// 已是 _3d 结尾的不重复加；无扩展名的直接在末尾加。
+function catIcon3d(url) {
+  if (!url) return url;
+  const s = String(url);
+  const m = s.match(/^(.*)(\.[^./?#]+)([?#].*)?$/);
+  if (!m) return s + "_3d";
+  let base = m[1];
+  if (/_3d$/i.test(base)) return s; // 已带 _3d
+  return base + "_3d" + m[2] + (m[3] || "");
+}
+
 const userStore = useUserStore();
+// 餐次弹窗液态玻璃下层装饰图（与首页结余卡同款淡蓝水波），透过半透明玻璃显出折射内容
+const GLASS_DECO_IMG = cdn("/app_static/images/bg_balance_deco.png");
 // cloud:// 需解析成临时 URL 才能被 <image> 渲染；onShow 重新解析以撑过切后台过期
 const cloud = createCloudImageResolver();
 function resolveDraftImages() {
@@ -1145,7 +1024,7 @@ const quickEntries = ref([
     key: "category",
     title: "选择分类",
     icon: cdn("/app_static/images/icon_book_category.png"),
-    tagBg: "rgba(37,204,93,0.18)",
+    tagBg: "rgba(105,190,254,0.18)",
   },
   {
     key: "account",
@@ -1213,6 +1092,7 @@ function stopScanLoop() {
 }
 onMounted(() => {
   startScanLoop();
+  measureTopbar();
 });
 onBeforeUnmount(() => {
   stopScanLoop();
@@ -1290,8 +1170,8 @@ watch(
   { immediate: true }
 );
 
-// 账本九宫格封面：与 ledger.vue / LedgerTab 完全一致的显示逻辑
-const DEFAULT_COVER_REL = "/app_static/images/icon_cover.png";
+// 账本九宫格封面：与 ledger.vue / LedgerTab 完全一致的显示逻辑（3:4 竖版）
+const DEFAULT_COVER_REL = "/app_static/images/default_cover_ledger_3x4.png";
 const defaultCoverUrl = cdn(DEFAULT_COVER_REL);
 const ledgerCloud = createCloudImageResolver();
 const ledgerCoverErrors = reactive({}); // 按账本 _id 记录封面加载失败
@@ -1389,6 +1269,11 @@ const MEAL_TYPES = [
   { id: "evening_snack", label: "🌛 晚加餐" },
   { id: "night_snack", label: "🍜 夜宵" },
 ];
+// 大写金额旁的餐次入口文案：已选餐次显示对应名称，未选显示「餐次」
+const mealEntryLabel = computed(() => {
+  const picked = MEAL_TYPES.find((m) => m.id === draft.mealType);
+  return mealEntered.value && picked ? picked.label : "餐次";
+});
 const itemizedSum = computed(() =>
   draft.foodItems.reduce((s, f) => s + Math.round(Number(f.calories) || 0), 0)
 );
@@ -1415,11 +1300,6 @@ function addFoodItem() {
 function selectMealType(mt) {
   draft.mealType = mt.id;
   mealEntered.value = true;
-}
-// 顶部常驻餐次栏：一步点标签 -> 进入餐次编辑弹窗
-function tapMealChip(mt) {
-  selectMealType(mt);
-  quickPopup.value = "meal";
 }
 function removeFoodItem(i) {
   draft.foodItems.splice(i, 1);
@@ -1645,6 +1525,13 @@ const liabilityAccounts = computed(() =>
       balance: a.current_balance || 0,
     }))
 );
+// 快捷入口「付款账户」副标题：已选账户名，未选时提示点击选择
+const accountLabel = computed(() => {
+  if (!draft.accountId) return "点击选择账户";
+  const all = [...dailyAccounts.value, ...liabilityAccounts.value];
+  const a = all.find((x) => x._id === draft.accountId);
+  return a ? a.name : "点击选择账户";
+});
 // 还款弹框：付款日常账户 + 收款负债账户
 const repayFromId = ref("");
 const repayToId = ref("");
@@ -1777,6 +1664,20 @@ const pagedCats = computed(() => {
   }
   return pages;
 });
+
+// V1 分类网格：当前类型下按排序取前 7 个（第 8 格是「更多」），点击直接选中
+const gridCats = computed(() =>
+  allCats.value
+    .filter((c) => c.type === draft.type)
+    .slice()
+    .sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0))
+    .slice(0, 7)
+);
+// 今日各分类已花（气泡数字）：暂无数据源时为空对象，不显示气泡
+const catSpentToday = ref({});
+function pickGridCat(id) {
+  draft.categoryId = id;
+}
 
 function setType(t) {
   if (editingId.value) return; // 编辑模式不允许切换类型
@@ -2477,12 +2378,14 @@ onUnload(() => {
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  --g5: #25cc5d;
-  --g4: #4fd974;
-  --ink: #0f1c14;
-  --ink2: #3a5244;
-  --ink3: #6b8c7a;
-  --ink4: #9bb8a8;
+  /* 本页覆盖全局奶油黄 g0 为冷白，避免整页发黄（含加载态） */
+  --g0: #ffffff;
+  --g5: #69befe;
+  --g4: #94d5fd;
+  --ink: #1c2436;
+  --ink2: #3d4c6e;
+  --ink3: #7183a3;
+  --ink4: #9fadc8;
   --red: #ff6b6b;
 
   .topbar {
@@ -2510,8 +2413,179 @@ onUnload(() => {
     color: var(--ink);
   }
 
+  /* 顶部栏液态玻璃：首页 TopBar 同款，固定在顶部不随滚动。
+     玻璃全在 ::before 独立层（主体不设背景，避免底界出现分层线），
+     底部用 mask 渐隐融入内容；::after 是下沿色散彩边 */
+  .topbar-glass {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: 100;
+    &::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      z-index: 0;
+      pointer-events: none;
+      background-image: radial-gradient(
+          circle at 8% 20%,
+          rgba(255, 255, 255, 0.42),
+          transparent 34%
+        ),
+        radial-gradient(circle at 92% 8%, rgba(116, 208, 255, 0.18), transparent 46%),
+        linear-gradient(180deg, rgba(237, 247, 255, 0.14), rgba(255, 255, 255, 0) 100%);
+      backdrop-filter: blur(2rpx) saturate(170%) contrast(1.06) brightness(1.02);
+      -webkit-backdrop-filter: blur(2rpx) saturate(170%) contrast(1.06) brightness(1.02);
+      box-shadow: inset 0 2rpx 3rpx rgba(255, 255, 255, 0.55),
+        inset 3rpx 0 6rpx rgba(125, 211, 252, 0.14),
+        inset -3rpx 0 6rpx rgba(186, 230, 253, 0.12),
+        inset 0 10rpx 18rpx -10rpx rgba(255, 255, 255, 0.26);
+      -webkit-mask-image: linear-gradient(
+        180deg,
+        #000 0%,
+        #000 68%,
+        rgba(0, 0, 0, 0) 100%
+      );
+      mask-image: linear-gradient(180deg, #000 0%, #000 68%, rgba(0, 0, 0, 0) 100%);
+    }
+    /* 下沿彩边：静止隐藏（避免白底分层线），滚动时淡入，同首页 TopBar */
+    &::after {
+      content: "";
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      height: 2rpx;
+      z-index: 0;
+      pointer-events: none;
+      background: linear-gradient(
+        105deg,
+        rgba(255, 150, 90, 0.25),
+        rgba(255, 255, 255, 0) 26%,
+        rgba(90, 180, 255, 0.4) 50%,
+        rgba(255, 255, 255, 0) 74%,
+        rgba(255, 150, 90, 0.25)
+      );
+      opacity: 0;
+      transition: opacity 0.25s ease;
+    }
+    &.is-scrolled::after {
+      opacity: 1;
+    }
+  }
+
+  /* fixed 顶栏占位：高度由 JS 测量顶栏真实高度注入 */
+  .topbar-placeholder {
+    flex-shrink: 0;
+    width: 100%;
+  }
+
   .topbar-spacer {
     width: 64rpx;
+  }
+
+  /* V1 分类网格：4 列。文字在框外；只有图标有框，未选中无框，
+     选中=液态玻璃底 + 一圈离玻璃有距离的彩色描边 */
+  .cat-grid-v1 {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 20rpx 12rpx;
+    padding: 12rpx 0 20rpx;
+  }
+  .cat-cell {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 148rpx;
+    padding: 8rpx 4rpx;
+    box-sizing: border-box;
+    /* 格子本身无背景无边框 —— 框只在图标上 */
+  }
+  /* 图标框：默认透明无框 */
+  .cat-ic {
+    position: relative;
+    width: 96rpx;
+    height: 96rpx;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 10rpx;
+    border-radius: 30rpx;
+    background: transparent;
+    border: 0;
+    transition: transform 0.2s ease;
+  }
+  /* 选中态由父 .cat-cell.on 控制（WXSS 不支持 :has，用父级选择器）：
+     液态玻璃底（近全透 + 轻折射 + 细抛光棱）+ 外圈彩边 */
+
+  .cat-cell.on .cat-ic {
+    background-image: radial-gradient(
+        circle at 8% 20%,
+        rgba(255, 255, 255, 0.42),
+        transparent 34%
+      ),
+      radial-gradient(circle at 92% 8%, rgba(125, 211, 252, 0.12), transparent 46%),
+      linear-gradient(180deg, rgba(237, 247, 255, 0.16), rgba(255, 255, 255, 0) 100%);
+    backdrop-filter: blur(3rpx) saturate(135%) brightness(1.03) hue-rotate(-4deg);
+    -webkit-backdrop-filter: blur(3rpx) saturate(135%) brightness(1.03) hue-rotate(-4deg);
+    box-shadow: inset 0 0 0 2rpx rgba(255, 255, 255, 0.6),
+      inset 0 3rpx 4rpx rgba(255, 255, 255, 0.85),
+      inset 3rpx 0 5rpx rgba(255, 255, 255, 0.5);
+    transform: translateY(-4rpx);
+  }
+  /* 选中态彩色描边：贴合液态玻璃边缘（inset 0），与玻璃同一圈 */
+  .cat-cell.on .cat-ic::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: 30rpx;
+    z-index: 0;
+    pointer-events: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3Cdefs%3E%3ClinearGradient id='k' x1='0' y1='0' x2='1' y2='0'%3E%3Cstop offset='0' stop-color='%23FF965A' stop-opacity='.28'/%3E%3Cstop offset='.24' stop-color='%23FFFFFF' stop-opacity='0'/%3E%3Cstop offset='.5' stop-color='%2345BEFF' stop-opacity='.55'/%3E%3Cstop offset='.76' stop-color='%23FFFFFF' stop-opacity='0'/%3E%3Cstop offset='1' stop-color='%23FF965A' stop-opacity='.28'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect x='1' y='1' width='98' height='98' rx='30' fill='none' stroke='url(%23k)' stroke-width='2'/%3E%3C/svg%3E");
+    background-size: 100% 100%;
+    background-repeat: no-repeat;
+  }
+  .cat-ic-img {
+    width: 72rpx;
+    height: 72rpx;
+    position: relative;
+    z-index: 1;
+  }
+  .cat-ic-emoji {
+    font-size: 56rpx;
+    line-height: 1;
+    position: relative;
+    z-index: 1;
+  }
+  .cat-cell-name {
+    display: block;
+    font-size: 22rpx;
+    font-weight: 700;
+    color: var(--ink2);
+    line-height: 1.2;
+    text-align: center;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 100%;
+  }
+  .cat-cell.on .cat-cell-name {
+    color: var(--g5);
+  }
+  .cat-cell-bubble {
+    position: absolute;
+    top: -8rpx;
+    right: -4rpx;
+    padding: 2rpx 10rpx;
+    border-radius: 999rpx;
+    background: var(--g5);
+    color: #fff;
+    font-size: 18rpx;
+    font-weight: 700;
+    z-index: 2;
   }
 
   .fixed-top {
@@ -2555,24 +2629,23 @@ onUnload(() => {
     width: 20rpx;
     height: 20rpx;
     border-radius: 50%;
-    /* 品牌绿色阶渐变 g0 → g5（左上浅、右下深） */
+    /* 品牌蓝色阶渐变 白 → g5（左上浅、右下深） */
     background: linear-gradient(
       135deg,
-      #f5fff7 0%,
-      #f1fff3 16%,
-      #ebfded 32%,
-      #acf5b7 58%,
-      #8ae99b 79%,
-      #25cc5d 100%
+      #ffffff 0%,
+      #e4f5fd 16%,
+      #d9f5ff 32%,
+      #9fdbfd 58%,
+      #94d5fd 79%,
+      #69befe 100%
     );
     border: 3rpx solid rgba(255, 255, 255, 0.9);
-    box-shadow: 0 4rpx 12rpx rgba(0, 0, 0, 0.18);
     animation: gm-pulse 1.8s ease-out infinite;
     transition: transform 0.2s ease, border-color 0.2s ease;
   }
   /* 已填写：白环变品牌绿环（渐变底保留） */
   .gm-dot.filled .gm-dot-core {
-    border-color: #25cc5d;
+    border-color: #69befe;
   }
   .gm-dot.on .gm-dot-core {
     transform: scale(1.2);
@@ -2580,13 +2653,13 @@ onUnload(() => {
   }
   @keyframes gm-pulse {
     0% {
-      box-shadow: 0 0 0 0 rgba(37, 204, 93, 0.45);
+      box-shadow: 0 0 0 0 rgba(105, 190, 254, 0.45);
     }
     70% {
-      box-shadow: 0 0 0 18rpx rgba(37, 204, 93, 0);
+      box-shadow: 0 0 0 18rpx rgba(105, 190, 254, 0);
     }
     100% {
-      box-shadow: 0 0 0 0 rgba(37, 204, 93, 0);
+      box-shadow: 0 0 0 0 rgba(105, 190, 254, 0);
     }
   }
   /* 光点名称：常驻标注在光点正上方（无动画） */
@@ -2607,27 +2680,81 @@ onUnload(() => {
     font-size: 13rpx;
     font-weight: 700;
     line-height: 1.2;
-    color: #0f1c14;
+    color: #1c2436;
   }
-  /* 气泡弹出框：更白更实，避免压在图上显暗 */
+  /* 气泡弹出框：首页 tabbar 同款液态玻璃 ——
+     近全透底 + 轻折射(hue-rotate 让底下内容被玻璃处理) + SVG 彩色亮边(rx 贴 24rpx 圆角) */
   .gm-pop {
-    background: rgba(255, 255, 255, 0.76);
-    border: 1rpx solid rgba(255, 255, 255, 0.98);
-    backdrop-filter: blur(20px) saturate(1.3);
-    -webkit-backdrop-filter: blur(20px) saturate(1.3);
-    box-shadow:
-      0 6rpx 20rpx rgba(0, 0, 0, 0.08),
-      inset 0 1rpx 0 rgba(255, 255, 255, 1);
+    position: relative;
+    border: 0;
+    background-image: radial-gradient(
+        circle at 8% 20%,
+        rgba(255, 255, 255, 0.42),
+        transparent 34%
+      ),
+      radial-gradient(circle at 92% 8%, rgba(125, 211, 252, 0.1), transparent 46%),
+      linear-gradient(180deg, rgba(237, 247, 255, 0.14), rgba(255, 255, 255, 0) 100%);
+    backdrop-filter: blur(3rpx) saturate(135%) contrast(1.04) brightness(1.03)
+      hue-rotate(-4deg);
+    -webkit-backdrop-filter: blur(3rpx) saturate(135%) contrast(1.04) brightness(1.03)
+      hue-rotate(-4deg);
+    box-shadow: inset 0 0 0 2rpx rgba(255, 255, 255, 0.6),
+      inset 0 3rpx 4rpx rgba(255, 255, 255, 0.85),
+      inset 3rpx 0 5rpx rgba(255, 255, 255, 0.5),
+      inset 0 10rpx 18rpx -10rpx rgba(255, 255, 255, 0.4);
+    /* 边缘折射晕带：外扩强滤镜 + mask 挖空中心，底下内容在边缘被推弯 */
+    &::before {
+      content: "";
+      position: absolute;
+      inset: -10rpx;
+      border-radius: 34rpx;
+      z-index: 0;
+      pointer-events: none;
+      backdrop-filter: blur(20rpx) saturate(240%) contrast(1.3) brightness(1.1)
+        hue-rotate(-8deg);
+      -webkit-backdrop-filter: blur(20rpx) saturate(240%) contrast(1.3) brightness(1.1)
+        hue-rotate(-8deg);
+      -webkit-mask: radial-gradient(
+        ellipse at 50% 50%,
+        transparent calc(100% - 20rpx),
+        #000 calc(100% - 6rpx)
+      );
+      mask: radial-gradient(
+        ellipse at 50% 50%,
+        transparent calc(100% - 20rpx),
+        #000 calc(100% - 6rpx)
+      );
+    }
+    /* 整圈彩色亮边：SVG 圆角矩形描边，色标同结余池/tabbar */
+    &::after {
+      content: "";
+      position: absolute;
+      inset: -2rpx;
+      z-index: 0;
+      pointer-events: none;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 320 200' preserveAspectRatio='none'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='0'%3E%3Cstop offset='0' stop-color='%23FF965A' stop-opacity='.25'/%3E%3Cstop offset='.14' stop-color='%23FF965A' stop-opacity='.08'/%3E%3Cstop offset='.24' stop-color='%23FFFFFF' stop-opacity='0'/%3E%3Cstop offset='.5' stop-color='%2345BEFF' stop-opacity='.5'/%3E%3Cstop offset='.76' stop-color='%23FFFFFF' stop-opacity='0'/%3E%3Cstop offset='.86' stop-color='%23FF965A' stop-opacity='.08'/%3E%3Cstop offset='1' stop-color='%23FF965A' stop-opacity='.25'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect x='1' y='1' width='318' height='198' rx='24' fill='none' stroke='url(%23g)' stroke-width='2'/%3E%3C/svg%3E");
+      background-size: 100% 100%;
+      background-repeat: no-repeat;
+    }
   }
-  /* 光点名称药丸：保持轻透 */
+  /* 光点名称药丸：保持轻透，同款轻折射 + 细彩边 */
   .gm-callout-label {
+    position: relative;
+    border: 0;
     background: rgba(255, 255, 255, 0.42);
-    border: 1rpx solid rgba(255, 255, 255, 0.96);
-    backdrop-filter: blur(18px) saturate(1.2);
-    -webkit-backdrop-filter: blur(18px) saturate(1.2);
-    box-shadow:
-      0 3rpx 14rpx rgba(0, 0, 0, 0.06),
-      inset 0 1rpx 0 rgba(255, 255, 255, 1);
+    backdrop-filter: blur(3rpx) saturate(135%) brightness(1.03) hue-rotate(-4deg);
+    -webkit-backdrop-filter: blur(3rpx) saturate(135%) brightness(1.03) hue-rotate(-4deg);
+    box-shadow: inset 0 0 0 2rpx rgba(255, 255, 255, 0.6);
+    &::after {
+      content: "";
+      position: absolute;
+      inset: -1rpx;
+      z-index: 0;
+      pointer-events: none;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 60' preserveAspectRatio='none'%3E%3Cdefs%3E%3ClinearGradient id='c' x1='0' y1='0' x2='1' y2='0'%3E%3Cstop offset='0' stop-color='%23FF965A' stop-opacity='.25'/%3E%3Cstop offset='.24' stop-color='%23FFFFFF' stop-opacity='0'/%3E%3Cstop offset='.5' stop-color='%2345BEFF' stop-opacity='.5'/%3E%3Cstop offset='.76' stop-color='%23FFFFFF' stop-opacity='0'/%3E%3Cstop offset='1' stop-color='%23FF965A' stop-opacity='.25'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect x='1' y='1' width='198' height='58' rx='20' fill='none' stroke='url(%23c)' stroke-width='2'/%3E%3C/svg%3E");
+      background-size: 100% 100%;
+      background-repeat: no-repeat;
+    }
   }
   /* 玻璃气泡：以热点为中心，上/下方展开由 below/above 决定 */
   .gm-pop {
@@ -2643,6 +2770,16 @@ onUnload(() => {
   }
   .gm-pop--above {
     transform: translate(-50%, calc(-100% - 28rpx));
+  }
+  /* 内容抬到彩边/折射晕带(z-index:0)之上：WXSS 不支持通配符，用具体子元素类 */
+  .gm-pop .gm-pop-head,
+  .gm-pop .gm-acc-scroll,
+  .gm-pop .gm-pop-btn,
+  .gm-pop .gm-picker-row,
+  .gm-pop .gm-date-grid,
+  .gm-pop .gm-note-input {
+    position: relative;
+    z-index: 1;
   }
   .gm-pop-head {
     display: flex;
@@ -2669,7 +2806,7 @@ onUnload(() => {
     font-size: 24rpx;
     font-weight: 700;
     color: #fff;
-    background: linear-gradient(135deg, #4fd974, #25cc5d);
+    background: linear-gradient(135deg, #94d5fd, #69befe);
   }
   /* ① 显示屏 */
   .gm-screen-row {
@@ -2699,7 +2836,7 @@ onUnload(() => {
     text-align: center;
     font-size: 20rpx;
     font-weight: 600;
-    color: #25cc5d;
+    color: #69befe;
     margin-top: 4rpx;
   }
   /* ② 账户列表 */
@@ -2711,7 +2848,7 @@ onUnload(() => {
     align-items: center;
     gap: 10rpx;
     padding: 12rpx 0;
-    border-bottom: 1rpx solid rgba(15, 28, 20, 0.06);
+    border-bottom: 1rpx solid rgba(28, 36, 54, 0.06);
   }
   .gm-acc-item.liability {
     border-bottom: none;
@@ -2736,7 +2873,7 @@ onUnload(() => {
   .gm-acc-check {
     font-size: 24rpx;
     font-weight: 700;
-    color: #25cc5d;
+    color: #69befe;
   }
   /* ③ 凭证图片 */
   .gm-img-row {
@@ -2761,7 +2898,7 @@ onUnload(() => {
     width: 32rpx;
     height: 32rpx;
     border-radius: 50%;
-    background: rgba(15, 28, 20, 0.6);
+    background: rgba(28, 36, 54, 0.6);
     color: #fff;
     font-size: 20rpx;
     text-align: center;
@@ -2771,7 +2908,7 @@ onUnload(() => {
     width: 80rpx;
     height: 80rpx;
     border-radius: 12rpx;
-    border: 2rpx dashed rgba(37, 204, 93, 0.4);
+    border: 2rpx dashed rgba(105, 190, 254, 0.4);
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -2779,7 +2916,7 @@ onUnload(() => {
   }
   .gm-img-add-plus {
     font-size: 26rpx;
-    color: #25cc5d;
+    color: #69befe;
     line-height: 1;
   }
   .gm-img-add-text {
@@ -2821,7 +2958,7 @@ onUnload(() => {
     box-sizing: border-box;
     padding: 12rpx 14rpx;
     border-radius: 12rpx;
-    background: rgba(15, 28, 20, 0.05);
+    background: rgba(28, 36, 54, 0.05);
     font-size: 24rpx;
     color: var(--ink);
   }
@@ -2873,27 +3010,68 @@ onUnload(() => {
     transition: left 0.32s cubic-bezier(0.34, 1.5, 0.64, 1), background 0.28s ease;
   }
 
-  // 金额卡片：半边边框（下半部分保留，上半透明）
+  // 金额卡片：首页 tabbar 同款液态玻璃 + 整圈彩色亮边
   .amount-card {
     position: relative;
     z-index: 1;
     margin: 8rpx 0 0;
     padding: 28rpx 36rpx 50rpx;
     color: var(--ink);
-    background: linear-gradient(var(--g0, #f7faf7), var(--g0, #f7faf7)) padding-box,
-      linear-gradient(
-          to bottom,
-          transparent 0 38%,
-          rgba(123, 179, 130, 0.18) 44%,
-          var(--g4, #7bb382) 60%,
-          var(--g5, #5a9e68) 82%,
-          var(--g5, #5a9e68) 100%
-        )
-        border-box;
-    border: 6rpx solid transparent;
-    border-radius: 28rpx;
+    border: 0;
+    border-radius: 32rpx;
     text-align: center;
     overflow: visible;
+    /* 近全透玻璃底 + 轻折射（底下内容被玻璃处理），中性白不泛蓝 */
+    background-image: radial-gradient(
+        circle at 8% 20%,
+        rgba(255, 255, 255, 0.42),
+        transparent 34%
+      ),
+      radial-gradient(circle at 92% 8%, rgba(125, 211, 252, 0.1), transparent 46%),
+      linear-gradient(180deg, rgba(237, 247, 255, 0.16), rgba(255, 255, 255, 0) 100%);
+    backdrop-filter: blur(3rpx) saturate(135%) contrast(1.04) brightness(1.03)
+      hue-rotate(-4deg);
+    -webkit-backdrop-filter: blur(3rpx) saturate(135%) contrast(1.04) brightness(1.03)
+      hue-rotate(-4deg);
+    box-shadow: inset 0 0 0 2rpx rgba(255, 255, 255, 0.62),
+      inset 0 3rpx 4rpx rgba(255, 255, 255, 0.85),
+      inset 3rpx 0 5rpx rgba(255, 255, 255, 0.5),
+      inset 0 10rpx 18rpx -10rpx rgba(255, 255, 255, 0.4);
+    /* 边缘折射晕带：外扩强滤镜 + mask 挖空中心，内容在边缘被推弯 */
+    &::before {
+      content: "";
+      position: absolute;
+      inset: -12rpx;
+      border-radius: 44rpx;
+      z-index: 0;
+      pointer-events: none;
+      backdrop-filter: blur(22rpx) saturate(240%) contrast(1.3) brightness(1.1)
+        hue-rotate(-8deg);
+      -webkit-backdrop-filter: blur(22rpx) saturate(240%) contrast(1.3) brightness(1.1)
+        hue-rotate(-8deg);
+      -webkit-mask: radial-gradient(
+        ellipse at 50% 50%,
+        transparent calc(100% - 24rpx),
+        #000 calc(100% - 8rpx)
+      );
+      mask: radial-gradient(
+        ellipse at 50% 50%,
+        transparent calc(100% - 24rpx),
+        #000 calc(100% - 8rpx)
+      );
+    }
+    /* 整圈彩色亮边：SVG 圆角矩形描边，色标同 tabbar/结余池（橙 25% ↔ 蓝 50%） */
+    &::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      border-radius: 32rpx;
+      z-index: 3;
+      pointer-events: none;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 750 260' preserveAspectRatio='none'%3E%3Cdefs%3E%3ClinearGradient id='a' x1='0' y1='0' x2='1' y2='0'%3E%3Cstop offset='0' stop-color='%23FF965A' stop-opacity='.25'/%3E%3Cstop offset='.14' stop-color='%23FF965A' stop-opacity='.08'/%3E%3Cstop offset='.24' stop-color='%23FFFFFF' stop-opacity='0'/%3E%3Cstop offset='.5' stop-color='%2345BEFF' stop-opacity='.5'/%3E%3Cstop offset='.76' stop-color='%23FFFFFF' stop-opacity='0'/%3E%3Cstop offset='.86' stop-color='%23FF965A' stop-opacity='.08'/%3E%3Cstop offset='1' stop-color='%23FF965A' stop-opacity='.25'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect x='1' y='1' width='748' height='258' rx='32' fill='none' stroke='url(%23a)' stroke-width='2'/%3E%3C/svg%3E");
+      background-size: 100% 100%;
+      background-repeat: no-repeat;
+    }
   }
 
   .amount-line1 {
@@ -2950,12 +3128,18 @@ onUnload(() => {
     line-height: 120rpx;
   }
 
-  .amount-upper {
+  /* 大写金额行：大写金额居中 + 右侧餐次药丸入口 */
+  .amount-upper-row {
     position: relative;
     z-index: 2;
-    display: block;
-    text-align: center;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12rpx;
     margin-top: 14rpx;
+  }
+
+  .amount-upper {
     font-size: 24rpx;
     letter-spacing: 1rpx;
     color: var(--ink3);
@@ -2966,23 +3150,110 @@ onUnload(() => {
     }
   }
 
+  /* 餐次入口药丸：白色液态玻璃 + 淡蓝渐变描边（同标签药丸） */
+  .meal-entry {
+    flex-shrink: 0;
+    padding: 6rpx 18rpx;
+    border-radius: 999rpx;
+    font-size: 22rpx;
+    font-weight: 700;
+    color: #379ee3;
+    background-color: rgba(255, 255, 255, 0.92);
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 60' preserveAspectRatio='none'%3E%3Cdefs%3E%3ClinearGradient id='b' x1='0' y1='0' x2='1' y2='0'%3E%3Cstop offset='0' stop-color='%2396D4FF' stop-opacity='.9'/%3E%3Cstop offset='1' stop-color='%23D2ECFF' stop-opacity='.65'%3E%3C/linearGradient%3E%3C/defs%3E%3Crect x='1.5' y='1.5' width='197' height='57' rx='20' fill='none' stroke='url(%23b)' stroke-width='3'/%3E%3C/svg%3E"),
+      radial-gradient(circle at 14% 18%, rgba(255, 255, 255, 0.95), transparent 46%);
+    background-size: 100% 100%, auto;
+    background-repeat: no-repeat, no-repeat;
+    -webkit-backdrop-filter: blur(10rpx) saturate(150%) brightness(1.04);
+    backdrop-filter: blur(10rpx) saturate(150%) brightness(1.04);
+    box-shadow: inset 0 2rpx 3rpx rgba(255, 255, 255, 0.85);
+  }
+
+  /* 日期 / 账本 / 成员药丸：一排居中，玻璃质感 */
+  .amount-chips {
+    position: relative;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: nowrap;
+    gap: 12rpx;
+    margin-top: 18rpx;
+  }
+  .amt-chip {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6rpx;
+    min-width: 0;
+    max-width: 210rpx;
+    padding: 14rpx 24rpx;
+    border-radius: 999rpx;
+    background: #ffffff;
+  }
+  /* 渐变蓝描边：::after 渐变底 + mask 挖环（CSS border 无法直接渐变） */
+  .amt-chip::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: 999rpx;
+    padding: 2rpx;
+    background: linear-gradient(
+      135deg,
+      rgba(105, 190, 254, 0.95),
+      rgba(61, 139, 251, 0.95)
+    );
+    -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+    mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+    -webkit-mask-composite: xor;
+    mask-composite: exclude;
+    pointer-events: none;
+  }
+  .amt-chip-icon,
+  .amt-chip-avatar {
+    width: 28rpx;
+    height: 28rpx;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+  .amt-chip-text {
+    font-size: 22rpx;
+    font-weight: 600;
+    color: var(--ink2);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
   .amount-line3 {
     position: relative;
     z-index: 2;
-    margin-top: 10rpx;
+    margin-top: 20rpx;
     display: flex;
     align-items: center;
     justify-content: center;
     flex-wrap: wrap;
-    gap: 14rpx;
+    gap: 16rpx;
   }
 
+  /* 类型/标签药丸：白色液态玻璃（半透白底 + 折射模糊 + 顶部白光泽）+ 淡蓝渐变边框，无投影 */
   .amount-type {
     font-size: 22rpx;
     font-weight: 700;
-    padding: 4rpx 18rpx;
-    border-radius: 20rpx;
-    background: rgba(255, 255, 255, 0.6);
+    padding: 10rpx 22rpx;
+    border-radius: 22rpx;
+    /* 白色液态玻璃 + 淡蓝渐变边框：
+       SVG 圆角描边作为背景层（只描边、内部透明），透出下面的白色玻璃底；
+       不用 background-clip 多值（WXSS 支持不稳，会整块变蓝），也不用伪元素（text/input 不支持） */
+    border: 0;
+    background-color: rgba(255, 255, 255, 0.92);
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 60' preserveAspectRatio='none'%3E%3Cdefs%3E%3ClinearGradient id='b' x1='0' y1='0' x2='1' y2='0'%3E%3Cstop offset='0' stop-color='%2396D4FF' stop-opacity='.9'/%3E%3Cstop offset='1' stop-color='%23D2ECFF' stop-opacity='.65'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect x='1.5' y='1.5' width='197' height='57' rx='20' fill='none' stroke='url(%23b)' stroke-width='3'/%3E%3C/svg%3E"),
+      radial-gradient(circle at 14% 18%, rgba(255, 255, 255, 0.95), transparent 46%);
+    background-size: 100% 100%, auto;
+    background-repeat: no-repeat, no-repeat;
+    -webkit-backdrop-filter: blur(10rpx) saturate(150%) brightness(1.04);
+    backdrop-filter: blur(10rpx) saturate(150%) brightness(1.04);
+    box-shadow: inset 0 2rpx 3rpx rgba(255, 255, 255, 0.85);
 
     &.expense {
       color: var(--red);
@@ -3007,11 +3278,22 @@ onUnload(() => {
   .amount-tag {
     display: flex;
     align-items: center;
-    gap: 6rpx;
-    padding: 4rpx 16rpx;
-    border-radius: 20rpx;
-    background: rgba(37, 204, 93, 0.14);
-    color: #1e8a44;
+    gap: 8rpx;
+    padding: 10rpx 22rpx;
+    border-radius: 22rpx;
+    /* 白色液态玻璃 + 淡蓝渐变边框：
+       SVG 圆角描边作为背景层（只描边、内部透明），透出下面的白色玻璃底；
+       不用 background-clip 多值（WXSS 支持不稳，会整块变蓝），也不用伪元素（text/input 不支持） */
+    border: 0;
+    background-color: rgba(255, 255, 255, 0.92);
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 60' preserveAspectRatio='none'%3E%3Cdefs%3E%3ClinearGradient id='b' x1='0' y1='0' x2='1' y2='0'%3E%3Cstop offset='0' stop-color='%2396D4FF' stop-opacity='.9'/%3E%3Cstop offset='1' stop-color='%23D2ECFF' stop-opacity='.65'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect x='1.5' y='1.5' width='197' height='57' rx='20' fill='none' stroke='url(%23b)' stroke-width='3'/%3E%3C/svg%3E"),
+      radial-gradient(circle at 14% 18%, rgba(255, 255, 255, 0.95), transparent 46%);
+    background-size: 100% 100%, auto;
+    background-repeat: no-repeat, no-repeat;
+    -webkit-backdrop-filter: blur(10rpx) saturate(150%) brightness(1.04);
+    backdrop-filter: blur(10rpx) saturate(150%) brightness(1.04);
+    box-shadow: inset 0 2rpx 3rpx rgba(255, 255, 255, 0.85);
+    color: #379ee3;
     font-size: 22rpx;
   }
 
@@ -3021,24 +3303,45 @@ onUnload(() => {
 
   .amount-tag-x {
     font-size: 24rpx;
-    color: #1e8a44;
+    color: #379ee3;
   }
 
   .amount-tag-add {
-    padding: 4rpx 16rpx;
-    border-radius: 20rpx;
-    background: var(--g0, #f7faf7);
+    padding: 10rpx 22rpx;
+    border-radius: 22rpx;
+    /* 白色液态玻璃 + 淡蓝渐变边框：
+       SVG 圆角描边作为背景层（只描边、内部透明），透出下面的白色玻璃底；
+       不用 background-clip 多值（WXSS 支持不稳，会整块变蓝），也不用伪元素（text/input 不支持） */
+    border: 0;
+    background-color: rgba(255, 255, 255, 0.92);
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 60' preserveAspectRatio='none'%3E%3Cdefs%3E%3ClinearGradient id='b' x1='0' y1='0' x2='1' y2='0'%3E%3Cstop offset='0' stop-color='%2396D4FF' stop-opacity='.9'/%3E%3Cstop offset='1' stop-color='%23D2ECFF' stop-opacity='.65'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect x='1.5' y='1.5' width='197' height='57' rx='20' fill='none' stroke='url(%23b)' stroke-width='3'/%3E%3C/svg%3E"),
+      radial-gradient(circle at 14% 18%, rgba(255, 255, 255, 0.95), transparent 46%);
+    background-size: 100% 100%, auto;
+    background-repeat: no-repeat, no-repeat;
+    -webkit-backdrop-filter: blur(10rpx) saturate(150%) brightness(1.04);
+    backdrop-filter: blur(10rpx) saturate(150%) brightness(1.04);
+    box-shadow: inset 0 2rpx 3rpx rgba(255, 255, 255, 0.85);
     color: var(--ink3);
     font-size: 22rpx;
-    border: 2rpx dashed rgba(0, 0, 0, 0.12);
   }
 
   .amount-tag-input {
-    width: 140rpx;
-    height: 48rpx;
-    padding: 0 16rpx;
-    border-radius: 20rpx;
-    background: var(--g0, #f7faf7);
+    width: 160rpx;
+    height: 56rpx;
+    padding: 0 22rpx;
+    border-radius: 22rpx;
+    /* 白色液态玻璃 + 淡蓝渐变边框：
+       SVG 圆角描边作为背景层（只描边、内部透明），透出下面的白色玻璃底；
+       不用 background-clip 多值（WXSS 支持不稳，会整块变蓝），也不用伪元素（text/input 不支持） */
+    border: 0;
+    background-color: rgba(255, 255, 255, 0.92);
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 60' preserveAspectRatio='none'%3E%3Cdefs%3E%3ClinearGradient id='b' x1='0' y1='0' x2='1' y2='0'%3E%3Cstop offset='0' stop-color='%2396D4FF' stop-opacity='.9'/%3E%3Cstop offset='1' stop-color='%23D2ECFF' stop-opacity='.65'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect x='1.5' y='1.5' width='197' height='57' rx='20' fill='none' stroke='url(%23b)' stroke-width='3'/%3E%3C/svg%3E"),
+      radial-gradient(circle at 14% 18%, rgba(255, 255, 255, 0.95), transparent 46%);
+    background-size: 100% 100%, auto;
+    background-repeat: no-repeat, no-repeat;
+    -webkit-backdrop-filter: blur(10rpx) saturate(150%) brightness(1.04);
+    backdrop-filter: blur(10rpx) saturate(150%) brightness(1.04);
+    box-shadow: inset 0 2rpx 3rpx rgba(255, 255, 255, 0.85);
     font-size: 22rpx;
     color: var(--ink);
   }
@@ -3056,7 +3359,6 @@ onUnload(() => {
     padding: 24rpx 32rpx 24rpx;
     background: #ffffff;
     border-radius: 28rpx;
-    box-shadow: 0 8rpx 28rpx rgba(0, 0, 0, 0.06);
     z-index: 2;
   }
 
@@ -3083,8 +3385,8 @@ onUnload(() => {
     min-height: 60rpx;
     max-width: 200rpx;
     // 统一背景与边框（取自第一个药丸）
-    background: var(--g0, #f7faf7);
-    border: 2rpx solid rgba(37, 204, 93, 0.18);
+    background: var(--g0, #f7fcff);
+    border: 2rpx solid rgba(105, 190, 254, 0.18);
   }
 
   .pill-icon {
@@ -3146,7 +3448,7 @@ onUnload(() => {
     height: 44rpx;
     border-radius: 50%;
     object-fit: cover;
-    background: #e8f3ea;
+    background: #e4f5fd;
   }
 
   // 账本选择弹窗（底部 sheet）
@@ -3176,6 +3478,118 @@ onUnload(() => {
     font-weight: 700;
     color: var(--ink);
     margin-bottom: 16rpx;
+  }
+
+  /* 餐次弹窗遮罩：淡白半透明，页面内容要能透上来供玻璃折射 */
+  .sheet-mask.sheet-mask-glass {
+    background: rgba(255, 255, 255, 0.2);
+  }
+
+  /* 餐次弹窗专属：液态玻璃样板（照搬 tabbar 玻璃胶囊配方，确认后推广到全局 sheet）
+     液态玻璃 = 轻折射模糊 + 椭圆折射亮环 + 多层 inset 抛光棱 + 橙↔蓝彩边；
+     区别于「毛玻璃」(大 blur 糊成一片)，底下内容仍可透，靠折射/高光撑出体积感 */
+  .sheet.sheet-glass {
+    position: relative;
+    border-radius: 32rpx 32rpx 0 0;
+    border: 0;
+    /* 裁剪装饰图与伪元素溢出，避免模糊蓝图露到弹窗外 */
+    overflow: hidden;
+    /* 液态玻璃本体：近全透白 + 强模糊。
+       关键：不能有高 alpha 的白底/白渐变铺满，否则盖住 backdrop-filter 透出的内容变实白；
+       高光只在边缘弧带，中心保持通透，底下页面被模糊成柔和色块透上来 */
+    background-color: rgba(255, 255, 255, 0.12);
+    background-image:
+      /* 顶部弧光：只在边缘，不铺满中心 */ radial-gradient(
+        ellipse 120% 46% at 50% 0%,
+        rgba(255, 255, 255, 0.42) 0%,
+        rgba(255, 255, 255, 0.12) 42%,
+        transparent 72%
+      ),
+      radial-gradient(circle at 8% 4%, rgba(255, 255, 255, 0.32), transparent 30%),
+      radial-gradient(circle at 92% 8%, rgba(255, 255, 255, 0.16), transparent 34%);
+    /* 强模糊把底下内容揉成柔和色块（透得出、又不干扰文字），色相偏移做玻璃拆光 */
+    -webkit-backdrop-filter: blur(30rpx) saturate(180%) contrast(1.06) brightness(1.06) hue-rotate(-4deg);
+    backdrop-filter: blur(30rpx) saturate(180%) contrast(1.06) brightness(1.06) hue-rotate(-4deg);
+    /* 多层 inset 抛光棱：细亮边 + 上/左亮下/右暗深度 + 色散白雾 */
+    box-shadow: inset 0 0 0 2rpx rgba(255, 255, 255, 0.62),
+      inset 0 3rpx 4rpx rgba(255, 255, 255, 0.85),
+      inset 3rpx 0 5rpx rgba(255, 255, 255, 0.5),
+      inset 0 -3rpx 6rpx rgba(28, 36, 54, 0.1),
+      inset -3rpx 0 6rpx rgba(28, 36, 54, 0.08),
+      inset 3rpx 0 6rpx rgba(255, 255, 255, 0.26),
+      inset -3rpx 0 6rpx rgba(255, 255, 255, 0.3),
+      inset 0 10rpx 18rpx -10rpx rgba(255, 255, 255, 0.4);
+    /* 边缘折射晕带：外扩强滤镜(带色相偏移) + mask 挖空中心，页面内容在边缘被推弯 */
+    &::before {
+      content: "";
+      position: absolute;
+      inset: -14rpx -14rpx 0;
+      border-radius: 44rpx 44rpx 0 0;
+      z-index: 0;
+      pointer-events: none;
+      -webkit-backdrop-filter: blur(24rpx) saturate(240%) contrast(1.3) brightness(1.1) hue-rotate(-8deg);
+      backdrop-filter: blur(24rpx) saturate(240%) contrast(1.3) brightness(1.1) hue-rotate(-8deg);
+      -webkit-mask: linear-gradient(180deg, #000 0, #000 60rpx, transparent 60rpx),
+        linear-gradient(90deg, #000 0, transparent 18rpx),
+        linear-gradient(270deg, #000 0, transparent 18rpx);
+      mask: linear-gradient(180deg, #000 0, #000 60rpx, transparent 60rpx),
+        linear-gradient(90deg, #000 0, transparent 18rpx),
+        linear-gradient(270deg, #000 0, transparent 18rpx);
+    }
+    /* 橙↔蓝彩边：与 tabbar 同款色标（暖橙↔白↔蓝），顶边 SVG 圆角描边 + 左右竖边 */
+    &::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      z-index: 0;
+      pointer-events: none;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 750 60' preserveAspectRatio='none'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='0'%3E%3Cstop offset='0' stop-color='%23FF965A' stop-opacity='.28'/%3E%3Cstop offset='.16' stop-color='%23FF965A' stop-opacity='.08'/%3E%3Cstop offset='.3' stop-color='%23FFFFFF' stop-opacity='0'/%3E%3Cstop offset='.5' stop-color='%2345BEFF' stop-opacity='.55'/%3E%3Cstop offset='.7' stop-color='%23FFFFFF' stop-opacity='0'/%3E%3Cstop offset='.84' stop-color='%23FF965A' stop-opacity='.08'/%3E%3Cstop offset='1' stop-color='%23FF965A' stop-opacity='.28'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d='M 1 60 L 1 33 Q 1 1 33 1 L 717 1 Q 749 1 749 33 L 749 60' fill='none' stroke='url(%23g)' stroke-width='2'/%3E%3C/svg%3E"),
+        linear-gradient(to right, rgba(255, 150, 90, 0.28), rgba(255, 150, 90, 0.28)),
+        linear-gradient(to right, rgba(255, 150, 90, 0.28), rgba(255, 150, 90, 0.28));
+      background-size: 100% 60rpx, 2rpx 100%, 2rpx 100%;
+      background-position: top left, left bottom, right bottom;
+      background-repeat: no-repeat, no-repeat, no-repeat;
+    }
+
+    /* 液态玻璃下层装饰：白表单页背后没有图案可供 backdrop-filter 折射，
+       这里垫一张淡蓝水波图，自身 filter 模糊 + 压低透明度，透出「玻璃里揉着一团光」的质感；
+       用 filter（兼容性远好于 backdrop-filter）不依赖平台支持 */
+    .sheet-glass-deco {
+      position: absolute;
+      top: -50rpx;
+      left: -30rpx;
+      width: 860rpx;
+      z-index: 0;
+      pointer-events: none;
+      filter: blur(30rpx) saturate(1.08) brightness(1.18);
+      opacity: 0.55;
+    }
+
+    // 弹窗内容压在装饰图/折射晕带/彩边之上（这些层 z-index:0）
+    > .sheet-title,
+    > .sheet-scroll,
+    > .sheet-cancel {
+      position: relative;
+      z-index: 1;
+    }
+
+    // 标题比通用弹窗更小、更淡
+    .sheet-title {
+      font-size: 26rpx;
+      font-weight: 600;
+      color: var(--ink3);
+      margin-bottom: 32rpx;
+    }
+
+    // 分区标题与餐次行之间留白加大
+    .section-label {
+      padding: 26rpx 36rpx 18rpx;
+    }
+
+    .meal-type-row {
+      margin-bottom: 16rpx;
+    }
   }
 
   .repay-amount-row {
@@ -3345,33 +3759,80 @@ onUnload(() => {
     color: var(--ink3);
     padding: 22rpx 0;
     border-radius: 20rpx;
-    background: var(--g0, #f7faf7);
+    background: var(--g0, #f7fcff);
   }
 
+  /* 备注行：图标 + 输入框横向排列；液态玻璃底 + 整圈彩色亮边（同 tabbar/金额卡） */
   .info-note-row {
+    position: relative;
     margin: 20rpx 32rpx 0;
     box-sizing: border-box;
-    padding: 12rpx 32rpx;
-    border-radius: 24rpx;
-    border: 4rpx solid var(--g2);
+    padding: 12rpx 28rpx;
+    border-radius: 28rpx;
+    border: 0;
+    display: flex;
+    align-items: center;
+    gap: 16rpx;
+    background-image: radial-gradient(
+        circle at 8% 20%,
+        rgba(255, 255, 255, 0.42),
+        transparent 34%
+      ),
+      radial-gradient(circle at 92% 8%, rgba(125, 211, 252, 0.1), transparent 46%),
+      linear-gradient(180deg, rgba(237, 247, 255, 0.16), rgba(255, 255, 255, 0) 100%);
+    backdrop-filter: blur(3rpx) saturate(135%) brightness(1.03) hue-rotate(-4deg);
+    -webkit-backdrop-filter: blur(3rpx) saturate(135%) brightness(1.03) hue-rotate(-4deg);
+    box-shadow: inset 0 0 0 2rpx rgba(255, 255, 255, 0.62),
+      inset 0 3rpx 4rpx rgba(255, 255, 255, 0.85);
+    &::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      border-radius: 28rpx;
+      z-index: 3;
+      pointer-events: none;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 750 96' preserveAspectRatio='none'%3E%3Cdefs%3E%3ClinearGradient id='n' x1='0' y1='0' x2='1' y2='0'%3E%3Cstop offset='0' stop-color='%23FF965A' stop-opacity='.25'/%3E%3Cstop offset='.14' stop-color='%23FF965A' stop-opacity='.08'/%3E%3Cstop offset='.24' stop-color='%23FFFFFF' stop-opacity='0'/%3E%3Cstop offset='.5' stop-color='%2345BEFF' stop-opacity='.5'/%3E%3Cstop offset='.76' stop-color='%23FFFFFF' stop-opacity='0'/%3E%3Cstop offset='.86' stop-color='%23FF965A' stop-opacity='.08'/%3E%3Cstop offset='1' stop-color='%23FF965A' stop-opacity='.25'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect x='1' y='1' width='748' height='94' rx='28' fill='none' stroke='url(%23n)' stroke-width='2'/%3E%3C/svg%3E");
+      background-size: 100% 100%;
+      background-repeat: no-repeat;
+    }
+  }
+
+  .note-emoji {
+    position: relative;
+    z-index: 2;
+    width: 48rpx;
+    height: 48rpx;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 16rpx;
+    background: rgba(255, 255, 255, 0.7);
+    box-shadow: inset 0 1rpx 0 rgba(255, 255, 255, 0.9);
+    text {
+      font-size: 30rpx;
+      line-height: 1;
+    }
   }
 
   .info-note-inline {
-    width: 100%;
+    position: relative;
+    z-index: 2;
+    flex: 1;
+    min-width: 0;
     height: 60rpx;
     padding: 0;
-    // border-radius: 20rpx;
-    background: #ffffff;
-    // box-shadow: 0 8rpx 28rpx rgba(0, 0, 0, 0.06);
+    background: transparent;
     font-size: 26rpx;
     color: var(--ink);
   }
 
   // 快捷入口（一行四个），与金额卡片/备注框同宽对齐（左右各 32rpx 边距）
   .quick-entries {
-    display: flex;
-    gap: 16rpx;
-    margin: 48rpx 32rpx 0;
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 14rpx;
+    margin: 28rpx 32rpx 0;
     box-sizing: border-box;
   }
 
@@ -3465,7 +3926,7 @@ onUnload(() => {
     align-items: center;
     justify-content: center;
     border-radius: 50%;
-    background: rgba(37, 204, 93, 0.15);
+    background: rgba(105, 190, 254, 0.15);
     flex-shrink: 0;
   }
 
@@ -3547,62 +4008,82 @@ onUnload(() => {
       border-right: 1rpx solid transparent;
     }
     10% {
-      border-right: 1rpx solid #25cc5d;
+      border-right: 1rpx solid #69befe;
     }
     80% {
-      border-right: 1rpx solid #25cc5d;
+      border-right: 1rpx solid #69befe;
     }
     100% {
       border-right: 1rpx solid transparent;
     }
   }
 
+  /* 快捷入口：横向卡片 —— 左图标 + 中标题/副标题 + 右箭头（对齐参考图） */
   .q-entry {
     position: relative;
     flex: 1;
-    height: 100rpx;
-    border-radius: 24rpx;
-    background: #ffffff;
-    box-shadow: 0 20rpx 30rpx -6rpx rgba(0, 0, 0, 0.1),
-      0 12rpx 24rpx -4rpx rgba(0, 0, 0, 0.05);
-    overflow: visible;
-    // 给上方超出的图与竖矩形留空间
-    margin-top: 38rpx;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: 10rpx;
+    height: 112rpx;
+    padding: 0 14rpx;
+    box-sizing: border-box;
+    border-radius: 22rpx;
+    background: linear-gradient(
+      135deg,
+      rgba(255, 255, 255, 0.92),
+      rgba(237, 247, 255, 0.72)
+    );
+    border: 2rpx solid rgba(255, 255, 255, 0.95);
+    box-shadow: inset 0 1rpx 0 rgba(255, 255, 255, 0.9);
   }
-
-  // 占位大图：超出矩形上方
-  .q-thumb {
-    position: absolute;
-    top: -60rpx;
-    left: 70%;
-    transform: translateX(-50%);
-    width: 100rpx;
-    height: 100rpx;
-    border-radius: 20rpx;
-    object-fit: contain;
+  .q-ic {
+    width: 52rpx;
+    height: 52rpx;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 16rpx;
+    background: rgba(255, 255, 255, 0.8);
+    box-shadow: inset 0 1rpx 0 rgba(255, 255, 255, 0.9);
   }
-
-  // 右侧叠加：上方超出矩形的竖矩形
-  .q-tag {
-    position: absolute;
-    top: -20rpx;
-    right: -6rpx;
-    width: 50rpx;
-    height: 60rpx;
-    border-radius: 20rpx;
+  .q-ic-img {
+    width: 40rpx;
+    height: 40rpx;
   }
-
-  // 居左大字
+  .q-info {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 4rpx;
+  }
   .q-title {
-    position: absolute;
-    left: 20rpx;
-    top: 12rpx;
-    right: 20rpx;
-    font-size: 26rpx;
+    display: block;
+    font-size: 22rpx;
     font-weight: 700;
-    line-height: 1.2;
     color: var(--ink);
-    text-align: left;
+    line-height: 1.2;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .q-sub {
+    display: block;
+    font-size: 18rpx;
+    color: var(--ink4);
+    line-height: 1.2;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .q-arrow {
+    flex-shrink: 0;
+    font-size: 28rpx;
+    color: var(--ink4);
+    line-height: 1;
   }
 
   .info-note-ph {
@@ -3612,6 +4093,9 @@ onUnload(() => {
   .page-scroll {
     flex: 1;
     min-height: 0;
+    /* 与上方金额卡左右对齐（金额卡在 .fixed-top 的 32rpx padding 内） */
+    padding: 0 32rpx;
+    box-sizing: border-box;
   }
 
   .section-label {
@@ -3652,7 +4136,7 @@ onUnload(() => {
 
     &.active {
       border-color: var(--g5);
-      background: rgba(37, 204, 93, 0.12);
+      background: rgba(105, 190, 254, 0.12);
       color: var(--ink);
     }
   }
@@ -3693,7 +4177,7 @@ onUnload(() => {
     cursor: pointer;
 
     &.active {
-      background: linear-gradient(135deg, #4fd974, #25cc5d);
+      background: linear-gradient(135deg, #94d5fd, #69befe);
       color: #fff;
     }
   }
@@ -3746,7 +4230,7 @@ onUnload(() => {
     width: 36rpx;
     height: 36rpx;
     border-radius: 50%;
-    background: rgba(15, 28, 20, 0.6);
+    background: rgba(28, 36, 54, 0.6);
     color: #fff;
     font-size: 28rpx;
     line-height: 36rpx;
@@ -3757,7 +4241,7 @@ onUnload(() => {
     width: 152rpx;
     height: 152rpx;
     border-radius: 20rpx;
-    border: 3rpx dashed rgba(37, 204, 93, 0.5);
+    border: 3rpx dashed rgba(105, 190, 254, 0.5);
     background: rgba(255, 255, 255, 0.5);
     display: flex;
     flex-direction: column;
@@ -3784,7 +4268,7 @@ onUnload(() => {
   .sticker-row {
     display: flex;
     gap: 16rpx;
-    padding: 4rpx 24rpx;
+    padding: 4rpx 0; /* 横向对齐交给 .page-scroll 的 32rpx */
     flex-wrap: wrap;
   }
 
@@ -3794,8 +4278,8 @@ onUnload(() => {
     gap: 16rpx;
     padding: 12rpx 20rpx;
     border-radius: 20rpx;
-    background: rgba(37, 204, 93, 0.1);
-    border: 2rpx solid rgba(37, 204, 93, 0.3);
+    background: rgba(105, 190, 254, 0.1);
+    border: 2rpx solid rgba(105, 190, 254, 0.3);
     cursor: pointer;
   }
 
@@ -3847,7 +4331,7 @@ onUnload(() => {
     width: 44rpx;
     height: 44rpx;
     border-radius: 50%;
-    background: rgba(37, 204, 93, 0.12);
+    background: rgba(105, 190, 254, 0.12);
     color: var(--ink2);
     font-size: 34rpx;
     line-height: 44rpx;
@@ -3867,7 +4351,7 @@ onUnload(() => {
     width: 200rpx;
     height: 104rpx;
     border-radius: 20rpx;
-    border: 3rpx dashed rgba(37, 204, 93, 0.5);
+    border: 3rpx dashed rgba(105, 190, 254, 0.5);
     background: rgba(255, 255, 255, 0.5);
     display: flex;
     flex-direction: column;
@@ -3893,56 +4377,6 @@ onUnload(() => {
     gap: 12rpx;
   }
 
-  /* 顶部常驻餐次快捷栏 */
-  .meal-quick-bar {
-    display: flex;
-    align-items: center;
-    gap: 12rpx;
-    margin: 14rpx 18rpx 0;
-    padding: 14rpx 16rpx;
-    background: linear-gradient(135deg, rgba(37, 204, 93, 0.1), rgba(37, 204, 93, 0.06));
-    border: 2rpx solid rgba(37, 204, 93, 0.18);
-    border-radius: 20rpx;
-  }
-
-  .meal-quick-title {
-    flex-shrink: 0;
-    font-size: 26rpx;
-    font-weight: 700;
-    color: #25cc5d;
-  }
-
-  .meal-quick-scroll {
-    flex: 1;
-    white-space: nowrap;
-    width: 100%;
-  }
-
-  .meal-quick-row {
-    display: inline-flex;
-    gap: 12rpx;
-    padding: 2rpx 0;
-  }
-
-  .meal-quick-chip {
-    flex-shrink: 0;
-    padding: 10rpx 22rpx;
-    border-radius: 999rpx;
-    background: #fff;
-    border: 2rpx solid rgba(37, 204, 93, 0.25);
-    font-size: 24rpx;
-    color: #25cc5d;
-    font-weight: 600;
-    transition: all 0.18s ease;
-
-    &.active {
-      background: linear-gradient(135deg, #c6fbce, #25cc5d);
-      border-color: transparent;
-      color: #fff;
-      box-shadow: 0 6rpx 16rpx rgba(37, 204, 93, 0.32);
-    }
-  }
-
   /* 阶段 11：餐次与热量 */
   .meal-section {
     margin-top: 8rpx;
@@ -3957,8 +4391,8 @@ onUnload(() => {
   .meal-type-chip {
     padding: 16rpx 28rpx;
     border-radius: 22rpx;
-    background: #eef6f0;
-    border: 2rpx solid #d6ebda;
+    background: #e4f5fd;
+    border: 2rpx solid #d9f5ff;
     font-size: 24rpx;
     font-weight: 600;
     color: var(--ink3);
@@ -3966,7 +4400,7 @@ onUnload(() => {
     transition: all 0.2s;
 
     &.active {
-      background: linear-gradient(135deg, #7ed390, #25cc5d);
+      background: linear-gradient(135deg, #85b4f2, #69befe);
       color: #fff;
       border-color: transparent;
     }
@@ -3982,15 +4416,15 @@ onUnload(() => {
     padding: 16rpx 0;
     text-align: center;
     border-radius: 20rpx;
-    background: #eef6f0;
-    border: 2rpx solid #d6ebda;
+    background: #e4f5fd;
+    border: 2rpx solid #d9f5ff;
     font-size: 24rpx;
     font-weight: 600;
     color: var(--ink3);
     cursor: pointer;
 
     &.active {
-      background: linear-gradient(135deg, #7ed390, #25cc5d);
+      background: linear-gradient(135deg, #85b4f2, #69befe);
       color: #fff;
       border-color: transparent;
     }
@@ -4015,8 +4449,8 @@ onUnload(() => {
     flex: 1;
     height: 72rpx;
     border-radius: 20rpx;
-    background: #f3faf4;
-    border: 2rpx solid #d6ebda;
+    background: #f7fcff;
+    border: 2rpx solid #d9f5ff;
     padding: 0 24rpx;
     font-size: 26rpx;
     color: var(--ink);
@@ -4047,8 +4481,8 @@ onUnload(() => {
     flex: 1;
     height: 72rpx;
     border-radius: 18rpx;
-    background: #f3faf4;
-    border: 2rpx solid #d6ebda;
+    background: #f7fcff;
+    border: 2rpx solid #d9f5ff;
     padding: 0 20rpx;
     font-size: 26rpx;
     color: var(--ink);
@@ -4058,8 +4492,8 @@ onUnload(() => {
     width: 140rpx;
     height: 72rpx;
     border-radius: 18rpx;
-    background: #f3faf4;
-    border: 2rpx solid #d6ebda;
+    background: #f7fcff;
+    border: 2rpx solid #d9f5ff;
     padding: 0 16rpx;
     font-size: 24rpx;
     color: var(--ink);
@@ -4075,8 +4509,8 @@ onUnload(() => {
     width: 64rpx;
     height: 64rpx;
     border-radius: 16rpx;
-    background: #eef6f0;
-    border: 2rpx solid #d6ebda;
+    background: #e4f5fd;
+    border: 2rpx solid #d9f5ff;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -4108,7 +4542,7 @@ onUnload(() => {
     padding: 18rpx;
     border-radius: 20rpx;
     background: rgba(var(--g2-rgb), 0.5);
-    border: 2rpx dashed #b7e3bf;
+    border: 2rpx dashed #b8e4ff;
     text-align: center;
     font-size: 24rpx;
     font-weight: 600;
@@ -4134,7 +4568,7 @@ onUnload(() => {
     width: 40rpx;
     height: 40rpx;
     border-radius: 50%;
-    border: 2rpx solid #cfe3d4;
+    border: 2rpx solid #d9f5ff;
     background: #fff;
     color: #fff;
     font-size: 24rpx;
@@ -4205,9 +4639,9 @@ onUnload(() => {
     font-size: 20rpx;
     padding: 4rpx 10rpx;
     border-radius: 10rpx;
-    background: #eef6f0;
+    background: #e4f5fd;
     color: var(--ink3);
-    border: 2rpx solid #d6ebda;
+    border: 2rpx solid #d9f5ff;
   }
   .cal-auto.on {
     background: var(--g5);
@@ -4314,8 +4748,8 @@ onUnload(() => {
   }
 
   .picker-upload {
-    border: 3rpx dashed rgba(37, 204, 93, 0.5);
-    background: rgba(37, 204, 93, 0.06);
+    border: 3rpx dashed rgba(105, 190, 254, 0.5);
+    background: rgba(105, 190, 254, 0.06);
     border-radius: 16rpx;
     justify-content: center;
   }
@@ -4350,7 +4784,7 @@ onUnload(() => {
     cursor: pointer;
 
     &.active {
-      background: linear-gradient(135deg, #25cc5d, #1ba94a);
+      background: linear-gradient(135deg, #69befe, #379ee3);
       border-color: transparent;
       color: #fff;
     }
@@ -4381,7 +4815,7 @@ onUnload(() => {
   }
 
   .refund-card {
-    padding: 0 24rpx;
+    padding: 0; /* 横向对齐交给 .page-scroll 的 32rpx */
   }
 
   .refund-pick {
@@ -4454,7 +4888,7 @@ onUnload(() => {
   .picker-mask {
     position: fixed;
     inset: 0;
-    background: rgba(15, 28, 20, 0.45);
+    background: rgba(28, 36, 54, 0.45);
     z-index: 50;
     display: flex;
     align-items: flex-end;
@@ -4505,7 +4939,7 @@ onUnload(() => {
     cursor: pointer;
 
     &:active {
-      background: rgba(37, 204, 93, 0.08);
+      background: rgba(105, 190, 254, 0.08);
     }
   }
 
@@ -4571,12 +5005,11 @@ onUnload(() => {
     width: 100%;
     padding: 28rpx;
     border-radius: 32rpx;
-    background: linear-gradient(135deg, #4fd974, #25cc5d);
+    background: linear-gradient(135deg, #94d5fd, #69befe);
     text-align: center;
     color: #fff;
     font-size: 30rpx;
     font-weight: 800;
-    box-shadow: 0 8rpx 40rpx rgba(37, 204, 93, 0.3);
     cursor: pointer;
 
     &.loading {

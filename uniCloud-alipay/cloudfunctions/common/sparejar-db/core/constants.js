@@ -103,15 +103,17 @@ function categoryIconPath(iconFile) {
   return iconFile ? `/app_static/images/${iconFile}.png` : ''
 }
 
-// 新用户注册时的默认头像池：建档时随机取一张，存完整 URL 到 users.avatar_url
-const DEFAULT_AVATAR_IMAGES = [
-  'icon_yield_flat.png',
-  'icon_yield.png',
-  'icon_goal_flat.png',
-  'icon_goal.png',
-  'icon_quota_flat.png',
-  'icon_quota.png',
-]
+// 新用户注册随机分配的默认头像（icon_avatar1~16.png），存完整 CDN URL 到 users.avatar_url。
+// 前端 utils/cdn.js 有同源同名单，换图/换域名时两处同步。
+const DEFAULT_AVATAR_COUNT = 16
+function defaultAvatarUrl(index) {
+  const i = ((index % DEFAULT_AVATAR_COUNT) + DEFAULT_AVATAR_COUNT) % DEFAULT_AVATAR_COUNT + 1
+  return `${CDN_BASE}/app_static/images/icon_avatar${i}.png`
+}
+/** 随机取一个默认头像完整 URL（新用户注册建档时落库用） */
+function randomDefaultAvatarUrl() {
+  return defaultAvatarUrl(Math.floor(Math.random() * DEFAULT_AVATAR_COUNT))
+}
 
 module.exports = {
   PRESET_EXPENSE_CATEGORIES,
@@ -125,5 +127,7 @@ module.exports = {
   OCR_TENCENT,
   CDN_BASE,
   categoryIconPath,
-  DEFAULT_AVATAR_IMAGES,
+  DEFAULT_AVATAR_COUNT,
+  defaultAvatarUrl,
+  randomDefaultAvatarUrl,
 }

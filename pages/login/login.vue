@@ -18,11 +18,10 @@
       <view class="login-content card-in-1">
         <view class="logo-wrap">
           <image
-            :src="cdn('/app_static/images/icon_logo.png')"
+            :src="cdn('/app_static/images/icon_login_sync_welcome.png')"
             class="logo"
             mode="aspectFit"
           ></image>
-          <view class="logo-bg"></view>
         </view>
       </view>
       <text class="login-sub">登录后同步记账、限额与心愿数据</text>
@@ -64,7 +63,7 @@
     <!-- 全局数字键盘（单例）：由 main.js 全局注册 -->
     <amount-keyboard />
   </view>
-<Toast />
+  <Toast />
 </template>
 
 <script setup>
@@ -269,15 +268,15 @@ function goBack() {
   width: 100%;
   max-width: 750rpx;
   margin: 48rpx auto 0;
-  padding: 64rpx 48rpx 56rpx;
+  padding: 64rpx 48rpx 24rpx;
   box-sizing: border-box;
   @include flex-center(column);
   text-align: center;
 }
 
 .logo-wrap {
-  width: 400rpx;
-  height: 400rpx;
+  width: 460rpx;
+  height: 460rpx;
   position: relative;
 
   .logo {
@@ -288,31 +287,6 @@ function goBack() {
     left: 50%;
     transform: translate(-50%, -50%);
     z-index: 5;
-  }
-
-  .logo-bg {
-    width: 280rpx;
-    height: 280rpx;
-    border-radius: 50%;
-    background-image: linear-gradient(
-      to right top,
-      #25cc5d2f,
-      #41d169,
-      #55d675,
-      #66da81,
-      #76df8d,
-      #89e18c,
-      #9ae38c,
-      #aae58d,
-      #c1e485,
-      #d7e281,
-      #ece07f,
-      #ffde825d
-    );
-    position: absolute;
-    top: 47%;
-    left: 43%;
-    transform: translate(-50%, -50%);
   }
 
   .logo-emoji {
@@ -330,7 +304,7 @@ function goBack() {
 .login-sub {
   position: relative;
   z-index: 2;
-  margin-top: 16rpx;
+  margin-top: 4rpx;
   font-size: 26rpx;
   color: var(--ink3);
   text-align: center;

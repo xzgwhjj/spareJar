@@ -28,7 +28,7 @@
       <view class="drp-nav">
         <view class="drp-nav-btn" @click="prevMonth">‹</view>
         <text class="drp-nav-title">{{ viewYear }}年{{ viewMonth + 1 }}月</text>
-        <view class="drp-nav-btn" @click="nextMonth">›</view>
+        <view class="drp-nav-btn" @click="nextMonth"><text class="nav-arrow-r">›</text></view>
       </view>
 
       <!-- 星期表头 -->

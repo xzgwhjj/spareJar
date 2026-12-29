@@ -71,7 +71,7 @@
       <view v-else class="bill-empty">
         <view class="bill-empty-halo">
           <image
-            :src="cdn('/app_static/images/icon_no_bill.png')"
+            :src="cdn('/app_static/images/icon_empty_bill.png')"
             class="bill-empty-icon"
             mode="aspectFit"
           ></image>
@@ -268,7 +268,7 @@ const confirmDelete = (bill) => {
   height: 52rpx;
   border-radius: 999rpx;
   /* g5→g9→g10 渐变底（硬编码，不依赖 CSS 变量注入） */
-  background: linear-gradient(90deg, #22A9F0, #75B8FA, #5297EB);
+  background: linear-gradient(90deg, #22a9f0, #75b8fa, #5297eb);
   overflow: hidden;
   transition: width 0.45s cubic-bezier(0.65, 0, 0.076, 1);
 }
@@ -315,7 +315,7 @@ const confirmDelete = (bill) => {
   font-weight: 700;
   line-height: 1;
   /* g5→g9→g10 渐变字（硬编码色值，background-clip:text） */
-  background: linear-gradient(90deg, #22A9F0, #75B8FA, #5297EB);
+  background: linear-gradient(90deg, #22a9f0, #75b8fa, #5297eb);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
@@ -448,7 +448,7 @@ const confirmDelete = (bill) => {
   gap: 8rpx;
   padding: 16rpx 46rpx;
   border-radius: 999rpx;
-  background: linear-gradient(90deg, #22a9f0, #75b8fa, #5297eb);
+  background: linear-gradient(90deg, var(--g6), var(--g5), var(--g4));
   box-shadow: 0 10rpx 28rpx rgba(34, 169, 240, 0.32);
   transition: opacity 0.2s ease, transform 0.2s ease;
   cursor: pointer;

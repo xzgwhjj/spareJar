@@ -429,8 +429,8 @@ function openNewLedger() {
 }
 
 // 系统默认图库（LEDGER_ICONS）已抽到 composables/useCoverEditor.js 供弹窗组件共享
-// 默认封面相对路径（封面为空时兜底展示）
-const DEFAULT_COVER_REL = "/app_static/images/icon_cover.png";
+// 默认封面相对路径（封面为空时兜底展示；账本列表封面为 3:4 竖版）
+const DEFAULT_COVER_REL = "/app_static/images/default_cover_ledger_3x4.png";
 const defaultCoverUrl = cdn(DEFAULT_COVER_REL);
 
 // 封面加载失败（404 / 网络错误等）：用响应式错误表（按账本 _id 记录）回退到默认图。

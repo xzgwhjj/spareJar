@@ -1,7 +1,8 @@
 /**
- * 主题皮肤注册
- * 默认：page 即经典绿
- * 后续换肤：page.theme-xxx { @import palette-xxx; @include sj-theme-css-vars; }
+ * 主题 CSS 变量注入点
+ * 变量与 mixin 均来自唯一来源 uni.scss（uni-app 自动注入），
+ * 这里把 --g0~g10 / --ink / 语义色等挂到 page 供全站 var() 消费。
+ * 换主题色：只改 uni.scss 顶部变量即可。
  */
 
 page {

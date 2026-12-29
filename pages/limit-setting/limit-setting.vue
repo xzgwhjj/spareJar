@@ -14,7 +14,7 @@
         <view class="batch-entry batch-entry--half" @click="goHistory">
           <view class="batch-entry-left">
             <image
-              :src="cdn('/app_static/images/icon_limit_adjust_history.png')"
+              :src="cdn('/app_static/images/icon_limit_log.png')"
               class="batch-entry-icon"
               mode="aspectFit"
             />
@@ -26,18 +26,22 @@
         <view class="batch-entry batch-entry--half" @click="openChangeLog">
           <view class="batch-entry-left">
             <image
-              :src="cdn('/app_static/images/icon_budget_modify_record.png')"
+              :src="cdn('/app_static/images/icon_budget_log.png')"
               class="batch-entry-icon"
               mode="aspectFit"
             />
-            <text class="batch-entry-text">预算修改记录</text>
+            <text class="batch-entry-text">限额修改记录</text>
           </view>
           <text class="batch-entry-arrow">›</text>
         </view>
       </view>
 
       <!-- 维度选择 -->
-      <view class="glass-mid card-in-1" style="margin: 32rpx; padding: 36rpx">
+      <view
+        class="glass-mid card-in-1 liquid-glass"
+        :class="dimEdge"
+        style="margin: 32rpx; padding: 36rpx"
+      >
         <view class="sec-head">
           <image
             class="sec-icon"
@@ -91,13 +95,14 @@
       <!-- 拆分策略 -->
       <view
         v-if="dim !== 'day'"
-        class="glass-mid card-in-1"
+        class="glass-mid card-in-1 liquid-glass"
+        :class="strategyEdge"
         style="margin: 0 32rpx 32rpx; padding: 36rpx"
       >
         <view class="sec-head">
           <image
             class="sec-icon"
-            :src="cdn('/app_static/images/icon_allocate_strategy.png')"
+            :src="cdn('/app_static/images/icon_allocation_strategy.png')"
             mode="aspectFit"
           />
           <text class="section-title">分配策略</text>
@@ -106,7 +111,11 @@
       </view>
 
       <!-- 总限额配置 -->
-      <view class="glass-mid card-in-1" style="margin: 0 32rpx 32rpx; padding: 36rpx">
+      <view
+        class="glass-mid card-in-1 liquid-glass"
+        :class="poolEdge"
+        style="margin: 0 32rpx 32rpx; padding: 36rpx"
+      >
         <text class="section-title">{{ poolTitle }}</text>
         <view class="slider-value-row">
           <text class="slider-value">¥{{ poolYuan }}</text>
@@ -118,9 +127,9 @@
           :min="poolMin"
           :max="poolMax"
           step="1"
-          activeColor="#25cc5d"
-          backgroundColor="rgba(194,242,200,0.3)"
-          blockColor="#25cc5d"
+          :activeColor="SLIDER_ACTIVE"
+          :backgroundColor="SLIDER_BG"
+          :blockColor="SLIDER_ACTIVE"
           blockSize="22"
           @change="onSlide"
           @changing="onSlide"
@@ -176,7 +185,18 @@
             />
             <text class="section-title" style="margin-bottom: 0">临时调整</text>
           </view>
-          <text class="collapse-arrow">{{ showOverride ? "∧" : "∨" }}</text>
+          <image
+            v-if="showOverride"
+            class="collapse-arrow"
+            :src="cdn('/app_static/images/icon_arrow_up.png')"
+            mode="aspectFit"
+          />
+          <image
+            v-else
+            class="collapse-arrow"
+            :src="cdn('/app_static/images/icon_arrow_down.png')"
+            mode="aspectFit"
+          />
         </view>
         <view v-if="showOverride">
           <text class="override-tip"
@@ -190,7 +210,7 @@
             <view class="batch-entry-left">
               <image
                 class="batch-entry-icon"
-                :src="cdn('/app_static/images/icon_batch_7days.png')"
+                :src="cdn('/app_static/images/icon_batch_cover_7d_paper.png')"
                 mode="aspectFit"
               />
               <text class="batch-entry-text">批量覆盖未来 7 天</text>
@@ -202,8 +222,8 @@
           <view v-if="dim !== 'day'" class="batch-entry" @click="openMonthBatch">
             <view class="batch-entry-left">
               <image
-                class="batch-entry-icon"
-                :src="cdn('/app_static/images/icon_batch_1to3m.png')"
+                class="batch-entry-icon batch-entry-icon--wide"
+                :src="cdn('/app_static/images/icon_batch_cover_1_3m_paper.png')"
                 mode="aspectFit"
               />
               <text class="batch-entry-text">批量覆盖未来 1~3 个月</text>
@@ -287,39 +307,23 @@
         </view>
       </view>
 
-      <!-- 保存 -->
-      <view style="padding: 0 32rpx 60rpx">
-        <view v-if="dim !== 'day' && quota" class="quota-hint">
-          <text v-if="quota.remaining > 0"
-            >本周期剩余放宽次数：{{ quota.remaining }}/{{
-              quota.cap
-            }}（下调立即生效，不受限）</text
-          >
-          <text v-else
-            >本周期放宽次数已用完，再次放宽将于{{
-              dim === "year" ? "次年" : "次月"
-            }}生效（下调不受限）</text
-          >
-        </view>
-        <view class="save-btn" @click="saveSettings">
-          <text>保存设置</text>
-        </view>
-        <view class="dual-btn">
-          <view class="reset-btn" @click="resetSettings">
-            <text>恢复上次（{{ resetInfo.unit }} ¥{{ resetInfo.yuan }}）</text>
-          </view>
-          <view class="cancel-btn" @click="cancelLimit">
-            <text>取消限额（{{ cancelEffectiveText }}）</text>
-          </view>
-        </view>
-      </view>
-
       <!-- 超 3 年留存期的年度归档汇总（明细已清理，仅保留年度聚合） -->
       <YearlyLimitOverview
         title="限额历史 · 年度概览"
         subtitle="超过 3 年留存期，仅保留年度汇总"
       />
+      <!-- 底部占位：给悬浮固定栏留出空间，滚到底内容不被遮挡 -->
+      <view class="bottom-placeholder"></view>
     </scroll-view>
+
+    <!-- 底部固定操作栏：复用 GlassActionBar 组件（提示文字 + 主按钮 + 双次按钮） -->
+    <GlassActionBar
+      text="保存设置"
+      :hint="bottomHint"
+      :actions="bottomActions"
+      @tap="saveSettings"
+      @action="onBottomAction"
+    />
 
     <!-- 批量覆盖未来 7 天弹框 -->
     <view v-if="batchVisible" class="batch-mask" @click="closeBatch">
@@ -458,7 +462,7 @@
       @click="switchConfirmVisible = false"
     >
       <view class="batch-sheet switch-sheet" @click.stop>
-        <view class="switch-title">切换预算维度</view>
+        <view class="switch-title">切换限额维度</view>
         <view class="switch-plan">
           从「{{ dimLabelText(switchPlan.fromDim) }}」切换为「{{
             dimLabelText(switchPlan.toDim)
@@ -472,10 +476,10 @@
           style="
             margin-top: 20rpx;
             padding: 16rpx 20rpx;
-            background: rgba(76, 175, 80, 0.1);
+            background: var(--success-bg);
             border-radius: 12rpx;
             font-size: 24rpx;
-            color: #2e7d32;
+            color: var(--success-text);
             line-height: 1.5;
             text-align: center;
           "
@@ -534,10 +538,10 @@
       </view>
     </view>
 
-    <!-- 预算修改记录弹层 -->
+    <!-- 限额修改记录弹层 -->
     <BaseModal
       :show="logSheetVisible"
-      title="预算修改记录"
+      title="限额修改记录"
       @update:show="(v) => (logSheetVisible = v)"
     >
       <view class="log-sheet">
@@ -581,7 +585,7 @@
       </view>
     </BaseModal>
   </view>
-<Toast />
+  <Toast />
 </template>
 
 <script setup>
@@ -606,6 +610,7 @@ import { cdn } from "@/utils/cdn.js";
 import PageHeader from "@/components/PageHeader.vue";
 import YearlyLimitOverview from "@/components/YearlyLimitOverview.vue";
 import BaseModal from "@/components/BaseModal.vue";
+import GlassActionBar from "@/components/GlassActionBar.vue";
 
 const {
   state,
@@ -614,6 +619,10 @@ const {
   checkLoggedIn,
   spentTodayFen,
 } = useUserStore();
+
+/* slider 颜色：uni-app slider 属性不支持 CSS 变量，用新色系 g5 主蓝的固定值 */
+const SLIDER_ACTIVE = "#69befe"; // 主操作蓝（= --g5）
+const SLIDER_BG = "rgba(184,228,255,0.35)"; // 淡蓝轨道（--g2-1 系）
 
 /* 顶部安全区（与资产页一致：按状态栏/胶囊动态计算上内边距） */
 const DEFAULT_YUAN = 100; // 日维度默认（与 onboarding 一致）
@@ -625,6 +634,22 @@ const dims = [
   { value: "year", label: "年", unit: "年" },
 ];
 // 分配策略已统一为「剩余滚动」，不再提供「均分」选项
+
+/* ---- 液态玻璃彩边：三张卡片随机分配不同的蓝斑位置变体 ---- */
+const EDGE_VARIANTS = [
+  "glass-edge-1",
+  "glass-edge-2",
+  "glass-edge-3",
+  "glass-edge-4",
+  "glass-edge-5",
+  "glass-edge-6",
+];
+// 洗牌后取前三个不同变体；每次进入页面位置都不同，且三张卡不重复
+const _shuffled = [...EDGE_VARIANTS].sort(() => Math.random() - 0.5);
+const dimEdge = ref(_shuffled[0]);
+const strategyEdge = ref(_shuffled[1]);
+// 第三张卡更高，用 pool-edge 同序号变体（viewBox 更高，圆角不放大）
+const poolEdge = ref(_shuffled[2].replace("glass-edge", "pool-edge"));
 
 /* ---- 响应式表单状态 ---- */
 const dim = ref("day");
@@ -748,7 +773,7 @@ const estSettings = computed(() => ({
   overrides: overrides.value,
 }));
 
-/* ---- 预算修改记录 / 放宽限次 / 终止待生效 ---- */
+/* ---- 限额修改记录 / 放宽限次 / 终止待生效 ---- */
 const changeLog = ref({ entries: [], quota: {} });
 const LOG_DIM_LABEL = { month: "月", year: "年", day: "日", pool: "资金池" };
 const logSheetVisible = ref(false);
@@ -770,6 +795,17 @@ const pendingKind = computed(() => {
   return s.limit_dim !== s.pending_limit_dim ? "switch" : "amount";
 });
 const quota = computed(() => changeLog.value.quota?.[dim.value] || null);
+// 底部栏提示文字（原 GlassActionBar 内模板逻辑，搬到这里传 :hint）
+const bottomHint = computed(() => {
+  if (dim.value === "day" || !quota.value) return "";
+  const q = quota.value;
+  if (q.remaining > 0) {
+    return `本周期剩余放宽次数：${q.remaining}/${q.cap}（下调立即生效，不受限）`;
+  }
+  return `本周期放宽次数已用完，再次放宽将于${
+    dim.value === "year" ? "次年" : "次月"
+  }生效（下调不受限）`;
+});
 // 待生效调整的生效文案：依 limit_effective_date 实际日期判定次日 / 次月 / 次年
 const pendingEffectiveLabel = computed(() => {
   const s = state.settings;
@@ -837,6 +873,16 @@ const resetInfo = computed(() => {
   const unit = { day: "日", month: "月", year: "年" }[dimV] || "日";
   return { unit, yuan };
 });
+
+// 底部栏双次按钮（传给 GlassActionBar 的 actions）；放在 resetInfo 之后避免 TDZ
+const bottomActions = computed(() => [
+  { key: "reset", text: `恢复上次（${resetInfo.value.unit} ¥${resetInfo.value.yuan}）` },
+  { key: "cancel", text: `取消限额（${cancelEffectiveText.value}）`, danger: true },
+]);
+const onBottomAction = (item) => {
+  if (item.key === "reset") resetSettings();
+  else if (item.key === "cancel") cancelLimit();
+};
 
 // 预算感知重平（C）预览明细：按父池层级展示「已花 / 池 → 剩余 均摊剩余 N 天/月」
 // 月/年维度恒为「剩余滚动」，因此必展示重平明细；此处不再有均分(equal)分支。
@@ -1525,7 +1571,7 @@ async function cancelLimit() {
       title: "取消限额",
       content: "取消后将不再限制你的每日/每月/每年花费，立即生效。确定吗？",
       confirmText: "取消限额",
-      confirmColor: "#e07a7a",
+      confirmColor: "#F56565",
       success: (r) => resolve(!!r.confirm),
       fail: () => resolve(false),
     });
@@ -1564,7 +1610,7 @@ async function terminatePending() {
           )}（不切换）。确定吗？`
         : `当前有一条「${pendingEffectiveLabel.value}」的放宽待执行，终止后将记为失败并可重新设定。确定吗？`,
       confirmText: isSwitch ? "取消切换" : "终止",
-      confirmColor: "#e07a7a",
+      confirmColor: "#F56565",
       success: (r) => resolve(!!r.confirm),
       fail: () => resolve(false),
     });
@@ -1591,14 +1637,21 @@ const goHistory = () => uni.navigateTo({ url: "/pages/limit-history/limit-histor
 <style scoped lang="scss">
 .limit-page {
   @include sj-theme-css-vars;
+  position: relative; // 作底部悬浮栏 absolute 定位参照
   width: 750rpx;
   height: 100vh;
   margin: 0 auto;
-  background: linear-gradient(180deg, var(--g0), var(--g1), #ffffff);
+  background: linear-gradient(180deg, var(--g0), #ffffff);
   display: flex;
   flex-direction: column;
   overflow: hidden;
 }
+// scroll-view 底部占位高度：需大于悬浮栏实际高度（含 quota-hint 行时更高），
+// 留出余量确保滚到底能看全最后一项内容
+.bottom-placeholder {
+  height: 380rpx;
+}
+// 底部悬浮操作栏样式已抽到 GlassActionBar 组件，此处不再定义
 .topbar {
   display: flex;
   align-items: center;
@@ -1609,6 +1662,156 @@ const goHistory = () => uni.navigateTo({ url: "/pages/limit-history/limit-histor
   font-size: 34rpx;
   font-weight: 700;
   color: var(--ink);
+}
+
+/* 液态玻璃卡片（与首页 tabbar .tab-pill 同一套质感）。
+   用专用类覆盖全局 .glass-mid，不影响其他页面的玻璃卡片；
+   需要玻璃质感的卡片挂上 liquid-glass 即可复用。 */
+.liquid-glass {
+  position: relative;
+  border: 0;
+  background-color: transparent; // 覆盖 .glass-mid 的白底，保持近全透
+  /* 边缘折射晕带：外扩一圈强滤镜，mask 挖空中心只留边缘环带扭曲背景 */
+  &::before {
+    content: "";
+    position: absolute;
+    inset: -12rpx;
+    border-radius: 44rpx;
+    z-index: 0;
+    pointer-events: none;
+    backdrop-filter: blur(24rpx) saturate(240%) contrast(1.3) brightness(1.1)
+      hue-rotate(-8deg);
+    -webkit-backdrop-filter: blur(24rpx) saturate(240%) contrast(1.3) brightness(1.1)
+      hue-rotate(-8deg);
+    -webkit-mask: radial-gradient(
+      ellipse at 50% 50%,
+      transparent calc(100% - 26rpx),
+      #000 calc(100% - 8rpx)
+    );
+    mask: radial-gradient(
+      ellipse at 50% 50%,
+      transparent calc(100% - 26rpx),
+      #000 calc(100% - 8rpx)
+    );
+  }
+  /* 整圈彩边：白 ↔ 蓝 SVG 描边，贴合 32rpx 圆角 */
+  &::after {
+    content: "";
+    position: absolute;
+    inset: -2rpx;
+    border-radius: inherit;
+    z-index: 0;
+    pointer-events: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 686 200' preserveAspectRatio='none'%3E%3Cdefs%3E%3ClinearGradient id='t' x1='0' y1='0' x2='1' y2='0'%3E%3Cstop offset='0' stop-color='%23FFFFFF' stop-opacity='.25'/%3E%3Cstop offset='.14' stop-color='%23FFFFFF' stop-opacity='.08'/%3E%3Cstop offset='.24' stop-color='%23FFFFFF' stop-opacity='0'/%3E%3Cstop offset='.5' stop-color='%2345BEFF' stop-opacity='.5'/%3E%3Cstop offset='.76' stop-color='%23FFFFFF' stop-opacity='0'/%3E%3Cstop offset='.86' stop-color='%23FFFFFF' stop-opacity='.08'/%3E%3Cstop offset='1' stop-color='%23FFFFFF' stop-opacity='.25'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect x='1' y='1' width='684' height='198' rx='32' fill='none' stroke='url(%23t)' stroke-width='2'/%3E%3C/svg%3E");
+    background-size: 100% 100%;
+    background-repeat: no-repeat;
+  }
+  background-image:
+    /* 折射亮环：纯中性白 */ radial-gradient(
+      ellipse at 50% 50%,
+      transparent 52%,
+      rgba(255, 255, 255, 0.12) 68%,
+      rgba(255, 255, 255, 0.55) 84%,
+      rgba(255, 255, 255, 0.3) 92%,
+      rgba(255, 255, 255, 0.24) 96%,
+      rgba(255, 255, 255, 0.72) 100%
+    ),
+    radial-gradient(circle at 8% 20%, rgba(255, 255, 255, 0.65), transparent 32%),
+    radial-gradient(circle at 92% 10%, rgba(255, 255, 255, 0.22), transparent 46%),
+    linear-gradient(
+      135deg,
+      rgba(255, 255, 255, 0.1),
+      rgba(255, 255, 255, 0.02) 55%,
+      rgba(255, 255, 255, 0.06)
+    );
+  backdrop-filter: blur(3rpx) saturate(135%) contrast(1.04) brightness(1.03)
+    hue-rotate(-4deg);
+  -webkit-backdrop-filter: blur(3rpx) saturate(135%) contrast(1.04) brightness(1.03)
+    hue-rotate(-4deg);
+  box-shadow: none; // 无阴影（覆盖全局 .glass-mid 的外阴影）
+  /* 内容浮在玻璃伪元素之上（用具体 class，避免 wxss 不支持通配符 *） */
+  .sec-head,
+  .seg-row,
+  .seg-tip,
+  .strategy-static,
+  .section-title,
+  .slider-value-row,
+  .custom-slider,
+  .input-row,
+  .slider-labels,
+  .preview-box {
+    position: relative;
+    z-index: 1;
+  }
+}
+
+/* 液态玻璃彩边变体：浅色彩边，每条都含蓝和白。
+   $x1/$y1/$x2/$y2 渐变方向；$blue 蓝斑位置(0~1)；$c1/$c2 蓝斑两侧的浅色副色(#RRGGBB)。
+   渐变结构：白 → 浅彩c1 → 蓝 → 浅彩c2 → 白，两端固定白、中间固定蓝。 */
+@function edge-svg($x1, $y1, $x2, $y2, $blue, $c1, $c2, $vbh: 200) {
+  // clamp 到 0~1，避免负 offset / 超 1 offset 导致整条 SVG 渐变渲染失败（表现为纯白边）
+  // 收窄蓝斑跨度，避免横向变体沿长边铺开太长显得浓
+  $a: $blue - 0.22;
+  $b: $blue - 0.11;
+  $c: $blue + 0.11;
+  $d: $blue + 0.22;
+  @if $a < 0 {
+    $a: 0;
+  }
+  @if $b < 0 {
+    $b: 0;
+  }
+  @if $c > 1 {
+    $c: 1;
+  }
+  @if $d > 1 {
+    $d: 1;
+  }
+  // 浅感且三色均衡：白 .45 / 浅彩 .32 / 蓝 .26~.30，避免任一色抢镜
+  $vh: $vbh - 2;
+  @return url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 686 #{$vbh}' preserveAspectRatio='none'%3E%3Cdefs%3E%3ClinearGradient id='t' x1='#{$x1}' y1='#{$y1}' x2='#{$x2}' y2='#{$y2}'%3E%3Cstop offset='0' stop-color='%23FFFFFF' stop-opacity='.45'/%3E%3Cstop offset='#{$a}' stop-color='#{$c1}' stop-opacity='.32'/%3E%3Cstop offset='#{$b}' stop-color='%237CCBFF' stop-opacity='.26'/%3E%3Cstop offset='#{$blue}' stop-color='%236DBCF7' stop-opacity='.28'/%3E%3Cstop offset='#{$c}' stop-color='%237CCBFF' stop-opacity='.26'/%3E%3Cstop offset='#{$d}' stop-color='#{$c2}' stop-opacity='.32'/%3E%3Cstop offset='1' stop-color='%23FFFFFF' stop-opacity='.45'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect x='1' y='1' width='684' height='#{$vh}' rx='32' fill='none' stroke='url(%23t)' stroke-width='2'/%3E%3C/svg%3E");
+}
+// 每变体：方向 / 蓝斑位置 / 浅彩副色（白 → 浅彩 → 蓝 → 浅彩 → 白，蓝白必备 + 一抹浅彩）
+// 副色用低饱和高明度的浅彩（淡紫/淡粉/淡青等），趋近首页淡感；两侧同色，仅靠蓝斑位置/方向区分变体。
+// 双类名选择器提高特异性，确保覆盖 .liquid-glass::after 的固定白蓝描边
+.liquid-glass.glass-edge-1::after {
+  background-image: edge-svg(0, 0, 1, 0, 0.25, "%23C3B5F5", "%23C3B5F5");
+} // 淡紫，横向偏左
+.liquid-glass.glass-edge-2::after {
+  background-image: edge-svg(0, 0, 1, 0, 0.75, "%23F2E2A8", "%23F2E2A8");
+} // 淡黄，横向偏右
+.liquid-glass.glass-edge-3::after {
+  background-image: edge-svg(0, 0, 0, 1, 0.3, "%23F4BED4", "%23F4BED4");
+} // 淡粉，纵向偏上
+.liquid-glass.glass-edge-4::after {
+  background-image: edge-svg(0, 0, 0, 1, 0.7, "%23F5D3AC", "%23F5D3AC");
+} // 淡橙，纵向偏下
+.liquid-glass.glass-edge-5::after {
+  background-image: edge-svg(0, 0, 1, 1, 0.4, "%23BCE6CC", "%23BCE6CC");
+} // 淡绿，对角↘
+.liquid-glass.glass-edge-6::after {
+  background-image: edge-svg(1, 0, 0, 1, 0.6, "%23F2C4DE", "%23F2C4DE");
+} // 淡玫粉，对角↙
+
+// 第三张「总限额」卡更高（约 400rpx），用 viewBox 高度 400 让 rx 纵向缩放≈1，
+// 圆角与前两张矮卡保持一致；配色/方向与 glass-edge-N 一一对应。
+.liquid-glass.pool-edge-1::after {
+  background-image: edge-svg(0, 0, 1, 0, 0.25, "%23C3B5F5", "%23C3B5F5", 400);
+}
+.liquid-glass.pool-edge-2::after {
+  background-image: edge-svg(0, 0, 1, 0, 0.75, "%23F2E2A8", "%23F2E2A8", 400);
+}
+.liquid-glass.pool-edge-3::after {
+  background-image: edge-svg(0, 0, 0, 1, 0.3, "%23F4BED4", "%23F4BED4", 400);
+}
+.liquid-glass.pool-edge-4::after {
+  background-image: edge-svg(0, 0, 0, 1, 0.7, "%23F5D3AC", "%23F5D3AC", 400);
+}
+.liquid-glass.pool-edge-5::after {
+  background-image: edge-svg(0, 0, 1, 1, 0.4, "%23BCE6CC", "%23BCE6CC", 400);
+}
+.liquid-glass.pool-edge-6::after {
+  background-image: edge-svg(1, 0, 0, 1, 0.6, "%23F2C4DE", "%23F2C4DE", 400);
 }
 
 .section-title {
@@ -1676,10 +1879,11 @@ const goHistory = () => uni.navigateTo({ url: "/pages/limit-history/limit-histor
   height: 35rpx;
 }
 .seg-item.active {
-  background: linear-gradient(135deg, var(--g4), var(--g5));
+  // 选中态：跨度更大的饱和蓝渐变（亮蓝→中深蓝），比 g4/g5 的浅蓝更鲜明、渐变层次更明显
+  background: linear-gradient(135deg, var(--g3), var(--g5));
   color: #fff;
   border-color: transparent;
-  box-shadow: 0 6rpx 24rpx rgba(37, 204, 93, 0.3);
+  box-shadow: 0 6rpx 24rpx rgba(105, 190, 254, 0.3);
 }
 .seg-tip {
   font-size: 22rpx;
@@ -1742,7 +1946,7 @@ const goHistory = () => uni.navigateTo({ url: "/pages/limit-history/limit-histor
   align-items: center;
   gap: 16rpx;
   margin-top: 28rpx;
-  background: var(--g1);
+  background: linear-gradient(135deg, rgba(228, 245, 253, 0.5), var(--g0));
   border: 1px solid var(--g2-1);
   border-radius: 28rpx;
   padding: 0 28rpx;
@@ -1768,7 +1972,7 @@ const goHistory = () => uni.navigateTo({ url: "/pages/limit-history/limit-histor
   margin-top: 32rpx;
   padding: 24rpx 28rpx;
   border-radius: 24rpx;
-  background: rgba(37, 204, 93, 0.08);
+  background: linear-gradient(135deg, rgba(228, 245, 253, 0.5), var(--g0));
   display: flex;
   flex-direction: column;
   gap: 4rpx;
@@ -1799,8 +2003,9 @@ const goHistory = () => uni.navigateTo({ url: "/pages/limit-history/limit-histor
   cursor: pointer;
 }
 .collapse-arrow {
-  font-size: 28rpx;
-  color: var(--ink4);
+  display: block;
+  width: 32rpx;
+  height: 19rpx; // 图 100x57 比例
 }
 .override-tip {
   font-size: 22rpx;
@@ -1888,50 +2093,19 @@ const goHistory = () => uni.navigateTo({ url: "/pages/limit-history/limit-histor
   padding: 0 8rpx;
 }
 
-.save-btn {
-  width: 100%;
-  padding: 28rpx;
-  border-radius: 32rpx;
-  background: linear-gradient(135deg, var(--g4), var(--g5));
-  text-align: center;
-  color: #fff;
-  font-size: 28rpx;
-  font-weight: 800;
-  cursor: pointer;
-  box-shadow: 0 8rpx 40rpx rgba(37, 204, 93, 0.3);
-}
-.reset-btn {
-  flex: 1;
-  padding: 24rpx;
-  border-radius: 28rpx;
-  text-align: center;
-  color: var(--ink4);
-  font-size: 24rpx;
-  font-weight: 600;
-  cursor: pointer;
-}
-.cancel-btn {
-  flex: 1;
-  padding: 24rpx;
-  border-radius: 28rpx;
-  text-align: center;
-  color: var(--r6);
-  font-size: 24rpx;
-  font-weight: 600;
-  cursor: pointer;
-}
-.dual-btn {
-  display: flex;
-  gap: 20rpx;
-  margin-top: 20rpx;
-}
+// 底部操作栏的按钮样式已抽到 GlassActionBar 组件，此处不再定义
 
 /* ---- 批量覆盖入口 ---- */
 .batch-entry {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  background: var(--g1);
+  background: rgba(
+    228,
+    245,
+    253,
+    0.52
+  ); // g1(#e4f5fd) 加透明度；小程序 rgba 内不展开 CSS 变量，故写死
   border: 1px solid var(--g2-1);
   border-radius: 24rpx;
   padding: 24rpx 28rpx;
@@ -1960,6 +2134,12 @@ const goHistory = () => uni.navigateTo({ url: "/pages/limit-history/limit-histor
 .batch-entry-icon {
   width: 32rpx;
   height: 32rpx;
+}
+// 1~3 个月图标原图 100x60（宽扁），按宽度撑满时高度只有约 19rpx，视觉偏小；
+// 单独放大到 56x34rpx，使显示高度与 7 天图标（32rpx 近正方）视觉持平
+.batch-entry-icon--wide {
+  width: 56rpx;
+  height: 34rpx;
 }
 .batch-entry-arrow {
   font-size: 36rpx;
@@ -2112,16 +2292,10 @@ const goHistory = () => uni.navigateTo({ url: "/pages/limit-history/limit-histor
   font-size: 28rpx;
   font-weight: 800;
   cursor: pointer;
-  box-shadow: 0 8rpx 40rpx rgba(37, 204, 93, 0.3);
+  box-shadow: 0 8rpx 40rpx rgba(105, 190, 254, 0.3);
 }
 
 /* ---- 放宽限次提示 / 终止 ---- */
-.quota-hint {
-  font-size: 22rpx;
-  color: var(--ink4);
-  text-align: center;
-  margin-bottom: 18rpx;
-}
 .pending-tip {
   display: flex;
   flex-direction: column;
@@ -2129,7 +2303,7 @@ const goHistory = () => uni.navigateTo({ url: "/pages/limit-history/limit-histor
   gap: 14rpx;
   padding: 20rpx;
   margin-bottom: 18rpx;
-  background: rgba(255, 107, 107, 0.08);
+  background: var(--error-bg);
   border-radius: 16rpx;
 }
 .pending-tip-top {
@@ -2137,19 +2311,19 @@ const goHistory = () => uni.navigateTo({ url: "/pages/limit-history/limit-histor
 }
 .pending-tip-text {
   font-size: 22rpx;
-  color: #e07a7a;
+  color: var(--error-text);
   text-align: center;
 }
 .terminate-btn {
   padding: 10rpx 28rpx;
   border-radius: 20rpx;
-  background: rgba(224, 122, 122, 0.12);
-  border: 1rpx solid rgba(224, 122, 122, 0.4);
+  background: rgba(245, 101, 101, 0.1);
+  border: 1rpx solid var(--error-border);
   font-size: 22rpx;
-  color: #e07a7a;
+  color: var(--error-main);
 }
 
-/* ---- 预算修改记录弹层 ---- */
+/* ---- 限额修改记录弹层 ---- */
 .log-sheet {
   display: flex;
   flex-direction: column;
@@ -2161,7 +2335,7 @@ const goHistory = () => uni.navigateTo({ url: "/pages/limit-history/limit-histor
   display: flex;
   justify-content: space-around;
   padding: 16rpx;
-  background: rgba(37, 204, 93, 0.08);
+  background: var(--g2-0);
   border-radius: 14rpx;
 }
 .log-quota-item {
@@ -2198,10 +2372,10 @@ const goHistory = () => uni.navigateTo({ url: "/pages/limit-history/limit-histor
   font-weight: 600;
 }
 .t-tighten {
-  color: #25cc5d;
+  color: var(--success-main);
 }
 .t-loosen {
-  color: #e0a23c;
+  color: var(--warning-main);
 }
 .log-amount {
   font-size: 24rpx;
@@ -2214,16 +2388,16 @@ const goHistory = () => uni.navigateTo({ url: "/pages/limit-history/limit-histor
   border-radius: 10rpx;
 }
 .tag-applied {
-  color: #25cc5d;
-  background: rgba(37, 204, 93, 0.12);
+  color: var(--success-text);
+  background: var(--success-bg);
 }
 .tag-scheduled {
-  color: #e0a23c;
-  background: rgba(224, 162, 60, 0.12);
+  color: var(--warning-text);
+  background: var(--warning-bg);
 }
 .tag-failed {
-  color: #e07a7a;
-  background: rgba(224, 122, 122, 0.12);
+  color: var(--error-text);
+  background: var(--error-bg);
 }
 .log-eff {
   font-size: 20rpx;
@@ -2241,20 +2415,20 @@ const goHistory = () => uni.navigateTo({ url: "/pages/limit-history/limit-histor
 .switch-title {
   font-size: 34rpx;
   font-weight: 600;
-  color: #1f1f1f;
+  color: var(--ink-deep);
   text-align: center;
 }
 .switch-plan {
   margin-top: 16rpx;
   text-align: center;
   font-size: 28rpx;
-  color: #555;
+  color: var(--ink2);
 }
 .switch-amount {
   margin-top: 8rpx;
   text-align: center;
   font-size: 26rpx;
-  color: #999;
+  color: var(--ink4);
 }
 .switch-section {
   margin-top: 28rpx;

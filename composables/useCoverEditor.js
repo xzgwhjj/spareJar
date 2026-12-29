@@ -15,12 +15,12 @@ import { extractCoverColor, extractCoverPalette } from "@/utils/coverColor";
 
 // 系统默认图库（新建/编辑弹窗共用）：每个图标含 4:3 与 3:4 资源；网格与落库统一用 4:3（img43）
 export const LEDGER_ICONS = [
-  { id: "cover", img43: "/app_static/images/icon_cover.png", img34: "/app_static/images/icon_cover.png" },
+  { id: "cover", img43: "/app_static/images/default_cover_ledger_4x3.png", img34: "/app_static/images/default_cover_ledger_3x4.png" },
   { id: "sunny", img43: "/app_static/images/icon_sunny.png", img34: "/app_static/images/icon_sunny.png" },
   { id: "surplus", img43: "/app_static/images/icon_surplus.png", img34: "/app_static/images/icon_surplus.png" },
 ];
 // 封面占位图（3:4），封面为空时优先展示
-const COVER_PLACEHOLDER = "/app_static/images/icon_cover.png";
+const COVER_PLACEHOLDER = "/app_static/images/default_cover_ledger_3x4.png";
 // 未选择封面时，从系统默认图库均匀随机分配一张（排除占位项）
 export function pickRandomCover() {
   const pool = LEDGER_ICONS.filter((ic) => ic !== COVER_PLACEHOLDER);

@@ -6,10 +6,50 @@ export const CDN_BASE = 'https://env-00jy6jupik80-static.normal.cloudstatic.cn';
 
 /**
  * 拼接 CDN 资源完整地址。
- * @param {string} path 资源相对路径，例如 '/app_static/images/icon_goal_flat.png'
+ * @param {string} path 资源相对路径，例如 '/app_static/images/icon_more.png'
  * @returns {string} 完整 CDN 地址
  */
 export const cdn = (path) => `${CDN_BASE}${path.startsWith('/') ? '' : '/'}${path}`;
+
+/**
+ * 全站默认头像：从 CDN 的 icon_avatar1~16.png 里随机选一张。
+ * 新用户注册时后端已随机选一张写入 users.avatar_url（见 cloudfunctions/common/sparejar-db/core/constants.js
+ * 的 randomDefaultAvatarUrl），这里只在「库里读不到头像 / 老用户空头像」时兜底。
+ * 模块加载时随机一次并固定，避免 computed 重渲染每次都换脸。
+ * 候选名单与后端 DEFAULT_AVATAR_COUNT 保持一致（16 张）。
+ */
+const DEFAULT_AVATAR_COUNT = 16;
+export const DEFAULT_AVATAR = cdn(
+  `/app_static/images/icon_avatar${Math.floor(Math.random() * DEFAULT_AVATAR_COUNT) + 1}.png`
+);
+
+// 历史注册逻辑随机分配给新用户的旧系统头像（入库的是完整 CDN URL）
+const LEGACY_DEFAULT_AVATAR_FILES = [
+  'icon_yield_flat.png', 'icon_yield.png',
+  'icon_goal_flat.png', 'icon_goal.png',
+  'icon_quota_flat.png', 'icon_quota.png',
+];
+
+/** 空值 / 旧系统默认头像都视为「用户未自定义头像」，统一回退新默认图（老用户无需数据迁移） */
+export function isLegacyDefaultAvatar(v) {
+  if (!v) return true;
+  const s = String(v);
+  return LEGACY_DEFAULT_AVATAR_FILES.some((f) => s.indexOf(f) >= 0);
+}
+
+/**
+ * 头像显示地址统一解析：未自定义头像 → 新默认图；cloud:// → 临时链；
+ * 本地 /static/ 路径或完整 URL → 原样；其余 CDN 相对路径 → 拼接域名。
+ * @param {string} raw users.avatar_url / members.avatar_url
+ * @param {(s: string) => string} display cloud:// → 临时 URL 的解析函数
+ */
+export function resolveAvatar(raw, display) {
+  if (isLegacyDefaultAvatar(raw)) return DEFAULT_AVATAR;
+  const s = String(raw);
+  if (s.startsWith('cloud://')) return (display && display(s)) || DEFAULT_AVATAR;
+  if (s.startsWith('/')) return s.startsWith('/static/') ? s : cdn(s);
+  return s;
+}
 
 import { reactive } from 'vue';
 

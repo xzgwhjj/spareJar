@@ -8,3 +8,38 @@
 @import './common/glass.scss';
 @import './common/aurora.scss';
 @import './common/animations.scss';
+
+/* ===== 全站向右箭头：CDN icon_arrow_right.png 替换字符 › =====
+   小程序 <text> 不支持伪元素，故直接给元素设背景图 + font-size:0 隐藏原字符。
+   图片域名与 utils/cdn.js 的 CDN_BASE 同源，换域名时此处需同步。
+   图标 100x143（≈0.7 宽高比），18x26rpx 适配常见 28~36rpx 行高。 */
+.menu-arrow,
+.pool-arrow,
+.date-range-arrow,
+.picker-arrow,
+.history-arrow,
+.field-row-arrow,
+.ra-arrow,
+.batch-entry-arrow,
+.ot-arrow,
+.limit-btn-arrow,
+.month-card-chevron,
+.enable-arrow,
+.ch-card-chevron,
+.q-arrow,
+.sticker-more-arrow,
+.ch-go-arrow,
+.nav-arrow-r,
+.asset-go-arrow {
+  font-size: 0 !important;
+  color: transparent !important;
+  display: inline-block !important;
+  width: 18rpx !important;
+  height: 26rpx !important;
+  background-image: url('https://env-00jy6jupik80-static.normal.cloudstatic.cn/app_static/images/icon_arrow_right.png?v=20261215b') !important;
+  background-size: contain !important;
+  background-repeat: no-repeat !important;
+  background-position: center !important;
+  vertical-align: middle !important;
+  flex-shrink: 0;
+}

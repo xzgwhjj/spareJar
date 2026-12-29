@@ -86,7 +86,7 @@
               @click="toggleMember(m.user_id)"
             >
               <image
-                :src="cloud.display(m.avatar_url) || DEFAULT_AVATAR"
+                :src="resolveAvatar(m.avatar_url, cloud.display)"
                 mode="aspectFit"
                 class="member-avatar-img"
               />
@@ -141,7 +141,7 @@
             <view class="record-btn" @click="onRecord">
               <image
                 class="record-btn-ico"
-                src="/static/images/icon_record.png"
+                :src="cdn('/app_static/images/icon_add_animated.gif')"
                 mode="aspectFit"
               />
               <text class="record-btn-txt">记一笔</text>
@@ -296,7 +296,7 @@
             >
               <image
                 class="member-avatar-img"
-                :src="cloud.display(m.avatar_url) || DEFAULT_AVATAR"
+                :src="resolveAvatar(m.avatar_url, cloud.display)"
                 mode="aspectFit"
               />
             </view>
@@ -396,11 +396,9 @@ import {
 } from "@/api/sparejar.js";
 import { formatDateKey, formatMonthKey } from "@/utils/date.js";
 import { hexToRgba } from "@/utils/coverColor.js";
-import { cdn, resolveCover, getCloudTempUrl, createCloudImageResolver } from "@/utils/cdn.js";
+import { cdn, resolveCover, getCloudTempUrl, createCloudImageResolver, DEFAULT_AVATAR, resolveAvatar } from "@/utils/cdn.js";
 
 const { state, categoryMap, loadCategories } = useUserStore();
-// 全站头像兜底统一图
-const DEFAULT_AVATAR = cdn("/app_static/images/icon_goal_flat.png");
 // cloud:// 头像需解析成临时 URL 才能被 <image> 渲染
 const cloud = createCloudImageResolver();
 function resolveMemberAvatars() {

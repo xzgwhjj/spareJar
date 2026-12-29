@@ -132,11 +132,7 @@
           </block>
         </template>
         <view v-else class="empty-wrap">
-          <image
-            class="empty-icon"
-            :src="cdn('/app_static/images/icon_allocate_no_history.png')"
-            mode="aspectFit"
-          />
+          <image class="empty-icon" :src="emptyIcon" mode="aspectFit" />
           <text class="empty-text">{{ emptyText }}</text>
           <text class="empty-sub">{{ emptySub }}</text>
         </view>
@@ -214,14 +210,14 @@
     <!-- 全局数字键盘（单例）：由 main.js 全局注册 -->
     <amount-keyboard />
   </view>
-<Toast />
+  <Toast />
 </template>
 
 <script setup>
 import { ref, computed, reactive, onMounted, onUnmounted, watch } from "vue";
 import { createPager } from "@/utils/pager.js";
 import BaseModal from "@/components/BaseModal.vue";
-import PageHeader from '@/components/PageHeader.vue';
+import PageHeader from "@/components/PageHeader.vue";
 import { useUserStore } from "@/stores/user.js";
 import { formatFen } from "@/utils/money.js";
 import { cdn } from "@/utils/cdn.js";
@@ -276,27 +272,31 @@ const fundDisplayName = (id, storedName) => {
   return storedName || "已删除的账户";
 };
 
+// 金额颜色优先级：取回(最高) > 已取回的存入 > 类型默认色(TYPE_META)
+const AMOUNT_COLOR_RETRIEVE = "var(--y3)"; // 取回记录：与顶部统计「取回」同色（金桔黄，区别于存款池绿）
+const AMOUNT_COLOR_RETRIEVED = "var(--ink4)"; // 已取回的存入：中性色，表示已完成
+
 const TYPE_META = {
   roll_over: {
-    icon: cdn("/app_static/images/icon_rollover_quota.png"),
+    icon: cdn("/app_static/images/icon_deposit_rollover.png"),
     name: "滚存次日额度",
     short: "滚存",
     color: "var(--g5)",
   },
   wish: {
-    icon: cdn("/app_static/images/icon_save_to_wish.png"),
+    icon: cdn("/app_static/images/icon_deposit_wish.png?v=20261219"),
     name: "存入心愿",
     short: "心愿",
     color: "var(--y5)",
   },
   savings_pool: {
-    icon: cdn("/app_static/images/icon_save_to_pool.png"),
+    icon: cdn("/app_static/images/icon_deposit_pool.png?v=20261219"),
     name: "存入存款池",
     short: "存款池",
-    color: "var(--b5)",
+    color: "var(--mint)",
   },
   account: {
-    icon: cdn("/app_static/images/icon_save_to_account.png"),
+    icon: cdn("/app_static/images/icon_deposit_account.png?v=20261219"),
     name: "存入账户",
     short: "账户",
     color: "var(--pu5)",
@@ -338,6 +338,7 @@ const flatRows = computed(() => {
       });
     });
   } else {
+    // retrieved 由后端 listBudgetTransfers 聚合返回（取回记录 ref_out_id → 原转出），前端只做展示
     budgetTransfers.value.forEach((l) => {
       const meta = TYPE_META[l.target_type] || {
         icon: "",
@@ -348,15 +349,16 @@ const flatRows = computed(() => {
       const isOut = l.direction === "out";
       // 是否属于当前期间（月/年）：只有本期的转出还能取回
       const isCurrentPeriod = !!l.period_key && l.period_key === periodKey.value;
-      // 往期转出：已过可取回期（只读，不再开放取回）
-      const expired = isOut && !isCurrentPeriod;
+      // 该笔转出是否已被取回（后端聚合字段）
+      const retrieved = isOut && !!l.retrieved;
+      // 往期转出且未被取回：已过可取回期（只读，不再开放取回）
+      const expired = isOut && !isCurrentPeriod && !retrieved;
       // 资金来源账户（转出时从哪个账户扣；取回时退回哪个账户）
       const fundName = fundDisplayName(l.fund_account_id, l.fund_account_name);
       let desc;
       if (isOut) {
-        desc = fundName
-          ? `${fundName} 转出至${meta.short}`
-          : `转出至${meta.short}`;
+        desc = fundName ? `${fundName} 转出至${meta.short}` : `转出至${meta.short}`;
+        if (retrieved) desc += " · 已取回";
       } else if (l.fund_refund_skipped) {
         desc = `从${meta.short}取回（未能退回资金来源）`;
       } else if (fundName) {
@@ -367,6 +369,12 @@ const flatRows = computed(() => {
         desc = `从${meta.short}取回`;
       }
       if (expired) desc += " · 已过可取回期";
+      // 金额颜色优先级：取回 > 已取回的存入 > 类型默认色
+      const amountColor = !isOut
+        ? AMOUNT_COLOR_RETRIEVE
+        : retrieved
+        ? AMOUNT_COLOR_RETRIEVED
+        : meta.color;
       rows.push({
         date: (l.created_at || "").slice(0, 10),
         id: l._id || "",
@@ -374,7 +382,7 @@ const flatRows = computed(() => {
         name: meta.name,
         short: meta.short,
         desc,
-        color: meta.color,
+        color: amountColor,
         // 符号以「月池/年池」为主体：转出=流出记 -，取回=回流记 +
         sign: isOut ? "-" : "+",
         amount: formatFen(l.amount || 0),
@@ -461,6 +469,14 @@ const emptySub = computed(() => {
   if (onlyRetrievable.value) return "只有本期的转出记录可以取回，往期已过期";
   return "换个日期 / 月份 / 年份看看";
 });
+// 空态图片：按空态文案匹配对应插画（取回/筛选/通用）
+const emptyIcon = computed(() => {
+  if (emptyText.value === "没有可取回的条目")
+    return cdn("/app_static/images/icon_withdraw_empty.png?v=20261219");
+  if (emptyText.value === "没有符合条件的记录")
+    return cdn("/app_static/images/icon_filter_empty.png?v=20261219");
+  return cdn("/app_static/images/icon_allocate_no_history.png");
+});
 
 // 分页：复用通用分页器 utils/pager.js（数据已全量加载，fetcher 按页切片并给出精确 hasMore）
 const PAGE_SIZE = 20;
@@ -518,7 +534,7 @@ const stats = computed(() => {
     .reduce((s, r) => s + r.amountFen, 0);
   return [
     { label: "转出", value: formatFen(outSum), color: "var(--g5)" },
-    { label: "取回", value: formatFen(inSum), color: "var(--b5)" },
+    { label: "取回", value: formatFen(inSum), color: AMOUNT_COLOR_RETRIEVE },
     {
       label: "可取回",
       value: formatFen(Math.max(0, curOut - curIn)),
@@ -1066,8 +1082,8 @@ onMounted(async () => {
     gap: 16rpx;
   }
   .history-icon {
-    width: 40rpx;
-    height: 40rpx;
+    width: 60rpx;
+    height: 60rpx;
     flex-shrink: 0;
   }
   .history-emoji {

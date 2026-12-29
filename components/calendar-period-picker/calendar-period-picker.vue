@@ -4,7 +4,7 @@
     <view class="cpp-head">
       <view class="cpp-nav" @click="prev">‹</view>
       <text class="cpp-title">{{ headerLabel }}</text>
-      <view class="cpp-nav" @click="next">›</view>
+      <view class="cpp-nav" @click="next"><text class="nav-arrow-r">›</text></view>
     </view>
 
     <!-- 日视图：月历网格 -->

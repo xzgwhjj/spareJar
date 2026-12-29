@@ -3,7 +3,7 @@
     <!-- 左侧：返回按钮（默认图片图标）或自定义插槽 -->
     <view v-if="back" class="ph-back" @click="onBack">
       <image
-        :src="cdn('/app_static/images/icon_left.png?v=20261124')"
+        :src="cdn('/app_static/images/icon_left.png?v=20261216a')"
         class="ph-back-icon"
         mode="aspectFit"
       ></image>

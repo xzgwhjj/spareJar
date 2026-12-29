@@ -28,7 +28,7 @@
 
 <script setup>
 import { useUserStore } from "@/stores/user.js";
-import { cdn, createCloudImageResolver } from "@/utils/cdn.js";
+import { createCloudImageResolver, DEFAULT_AVATAR, resolveAvatar } from "@/utils/cdn.js";
 import { onMounted, ref, computed, watch, nextTick, getCurrentInstance } from "vue";
 import { todayDateKey, parseDateKey } from "@/utils/date.js";
 
@@ -40,19 +40,13 @@ defineProps({
 
 const { state, isLoggedIn, isGuest, currentStreak } = useUserStore();
 
-// 头像：直接读数据库 users.avatar_url；空值 / cloud:// 未解析 / 加载失败均固定回退这张
-const DEFAULT_AVATAR = cdn("/app_static/images/icon_goal_flat.png");
+// 头像：空值 / 旧系统默认图 / cloud:// 未解析 / 加载失败均回退全站默认图
 const cloud = createCloudImageResolver();
 const avatarFailed = ref(false);
 
 const avatarUrl = computed(() => {
   if (avatarFailed.value) return DEFAULT_AVATAR;
-  const raw = state.user && state.user.avatar_url;
-  if (!raw) return DEFAULT_AVATAR;
-  const src = String(raw);
-  // 新用户注册时写入的是完整 CDN URL；用户自行上传后为 cloud:// fileID
-  const url = src.startsWith("/") ? cdn(src) : cloud.display(src);
-  return url || DEFAULT_AVATAR;
+  return resolveAvatar(state.user && state.user.avatar_url, cloud.display);
 });
 
 watch(
@@ -165,12 +159,7 @@ function onAvatarClick() {
     inset -3rpx 0 6rpx rgba(186, 230, 253, 0.12),
     inset 0 10rpx 18rpx -10rpx rgba(255, 255, 255, 0.26);
   /* 底部 32% 渐隐：玻璃下沿无可见边界 */
-  -webkit-mask-image: linear-gradient(
-    180deg,
-    #000 0%,
-    #000 68%,
-    rgba(0, 0, 0, 0) 100%
-  );
+  -webkit-mask-image: linear-gradient(180deg, #000 0%, #000 68%, rgba(0, 0, 0, 0) 100%);
   mask-image: linear-gradient(180deg, #000 0%, #000 68%, rgba(0, 0, 0, 0) 100%);
 }
 
@@ -274,8 +263,8 @@ function onAvatarClick() {
 }
 
 .avatar-icon {
-  width: 35rpx;
-  height: 35rpx;
+  width: 56rpx;
+  height: 56rpx;
 }
 
 .avatar-btn.guest {

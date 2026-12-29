@@ -31,12 +31,12 @@
 <script setup>
 import { ref, computed, watch } from 'vue'
 import { useUserStore } from '@/stores/user.js'
-import { cdn, createCloudImageResolver } from '@/utils/cdn.js'
+import { createCloudImageResolver, DEFAULT_AVATAR, isLegacyDefaultAvatar, resolveAvatar } from '@/utils/cdn.js'
 import PageHeader from '@/components/PageHeader.vue'
 
 const { state, updateProfile } = useUserStore()
 
-const defaultAvatar = cdn('/app_static/images/icon_goal_flat.png')
+const defaultAvatar = DEFAULT_AVATAR
 const nickname = ref((state.user && state.user.nickname) || '')
 const tempAvatar = ref('') // 选中后的本地临时路径
 const uploadedAvatar = ref('') // 已上传云存储的 fileID
@@ -49,10 +49,7 @@ const previewFailed = ref(false)
 const previewAvatar = computed(() => {
   if (previewFailed.value) return ''
   if (tempAvatar.value) return tempAvatar.value
-  const u = uploadedAvatar.value || (state.user && state.user.avatar_url)
-  if (!u) return ''
-  const src = String(u)
-  return src.startsWith('/') ? cdn(src) : cloud.display(src)
+  return resolveAvatar(uploadedAvatar.value || (state.user && state.user.avatar_url), cloud.display)
 })
 
 watch(
@@ -96,7 +93,9 @@ function chooseFromAlbum() {
 // 若选了新头像，先上传到云存储得到永久 fileID；否则沿用当前头像
 async function ensureAvatar() {
   if (!needUpload.value) {
-    return (state.user && state.user.avatar_url) || ''
+    const raw = (state.user && state.user.avatar_url) || ''
+    // 旧系统默认图不再回写数据库，留空让前端统一兜底新默认图
+    return isLegacyDefaultAvatar(raw) ? '' : raw
   }
   const ext = (tempAvatar.value.split('.').pop() || 'png').split('?')[0]
   const cloudPath = `user_avatar/${Date.now()}_${Math.floor(Math.random() * 1e6)}.${ext}`

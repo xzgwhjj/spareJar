@@ -308,7 +308,7 @@
               <view v-if="currentMonth" class="ch-month-nested">
                 <view class="ch-month-nested-head">
                   <text class="ch-month-nested-label">📆 本月</text>
-                  <text class="ch-month-nested-go">查看全年 12 个月 ›</text>
+                  <text class="ch-month-nested-go">查看全年 12 个月 <text class="ch-go-arrow">›</text></text>
                 </view>
                 <view class="challenge-card ch-month-card" @click.stop="onYearTap(yc)">
                   <view class="ch-card-inner">

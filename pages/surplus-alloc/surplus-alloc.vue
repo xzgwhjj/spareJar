@@ -11,7 +11,7 @@
     >
       <!-- 待分配结余 -->
       <view
-        class="glass-hero card-in-1"
+        class="glass-hero card-in-1 liquid-glass glass-edge-1"
         style="margin: 32rpx; padding: 36rpx; text-align: center"
       >
         <text class="surplus-label">{{ surplusLabelText }}</text>
@@ -25,7 +25,7 @@
 
       <view
         v-if="hasSurplus"
-        class="glass-mid"
+        class="glass-mid liquid-glass glass-edge-2"
         style="margin: 0 32rpx 32rpx; padding: 36rpx"
       >
         <text class="section-title">存入目标</text>
@@ -49,7 +49,7 @@
           <view class="picker-field" @tap="openPicker('wish')">
             <image
               class="picker-icon"
-              :src="cdn('/app_static/images/icon_select_wish.png')"
+              :src="cdn('/app_static/images/icon_select_wish.png?v=20261218')"
               mode="aspectFit"
             />
             <view class="picker-text">
@@ -71,7 +71,7 @@
           <view class="picker-field" @tap="openPicker('account')">
             <image
               class="picker-icon"
-              :src="cdn('/app_static/images/icon_save_to_account.png')"
+              :src="cdn('/app_static/images/icon_my_wallet.png')"
               mode="aspectFit"
             />
             <view class="picker-text">
@@ -100,18 +100,12 @@
                   @input="onPercentInput"
                   placeholder="比例"
                 />
-                <text class="combo-unit">%</text>
-                <picker
-                  class="combo-picker"
-                  mode="selector"
-                  :range="percentRange"
-                  :value="percentPickerValue"
-                  @change="onPercentChange"
-                >
+                <view class="combo-picker" @tap="openPercentPicker">
+                  <text class="combo-unit">%</text>
                   <view class="combo-caret-wrap">
                     <text class="combo-caret">▼</text>
                   </view>
-                </picker>
+                </view>
               </view>
             </view>
           </view>
@@ -135,9 +129,9 @@
             :max="maxYuan"
             :step="1"
             :block-size="20"
-            activeColor="#25cc5d"
-            backgroundColor="rgba(194,242,200,0.3)"
-            blockColor="#25cc5d"
+            activeColor="#43aef6"
+            backgroundColor="rgba(217,245,255,0.6)"
+            blockColor="#94d5fd"
             @changing="onSliderChanging"
             @change="onSliderChange"
           />
@@ -149,7 +143,7 @@
           <view class="picker-field" @tap="openPicker('fund')">
             <image
               class="picker-icon"
-              :src="cdn('/app_static/images/icon_save_to_account.png')"
+              :src="cdn('/app_static/images/icon_funding_source.png')"
               mode="aspectFit"
             />
             <view class="picker-text">
@@ -175,7 +169,7 @@
 
       <!-- 分配历史入口 -->
       <view
-        class="glass-thin"
+        class="glass-thin liquid-glass glass-edge-3"
         style="
           margin: 0 32rpx;
           padding: 28rpx 36rpx;
@@ -189,7 +183,7 @@
         <view class="history-label">
           <image
             class="history-icon"
-            :src="cdn('/app_static/images/icon_allocate_history.png')"
+            :src="cdn('/app_static/images/icon_allocation_history.png')"
             mode="aspectFit"
           />
           <text>查看分配历史</text>
@@ -197,107 +191,113 @@
         <text class="history-arrow">›</text>
       </view>
 
-      <!-- 底部留白，避免最后一项贴在固定按钮栏上 -->
-      <view style="height: 32rpx" />
+      <!-- 底部占位：作为滚动内容的一部分延伸到悬浮栏后，让玻璃栏能透出下层卡片
+           （与 limit-setting 的 .bottom-placeholder 同款机制） -->
+      <view class="bottom-placeholder" />
     </scroll-view>
 
-    <!-- 确认按钮：固定底部，不随内容滚动 -->
-    <view v-if="hasSurplus" class="confirm-bar">
-      <view
-        class="confirm-btn"
-        :class="{ loading: allocating, disabled: !canConfirm }"
-        @tap="confirmAlloc"
-      >
-        <text>{{ allocating ? "处理中…" : "确认分配" }}</text>
-      </view>
-    </view>
+    <!-- 确认按钮：底部悬浮液态玻璃操作栏（可复用组件） -->
+    <GlassActionBar
+      :show="hasSurplus"
+      :text="allocating ? '处理中…' : '确认分配'"
+      :loading="allocating"
+      :disabled="!canConfirm"
+      @tap="confirmAlloc"
+    />
 
-    <!-- 心愿/账户/资金来源选择弹窗 -->
-    <view v-if="activePicker" class="picker-mask" @tap="closePicker">
-      <view class="picker-sheet" @tap.stop>
-        <view class="picker-sheet-head">
-          <text class="picker-sheet-title">{{
-            activePicker === "wish"
-              ? "选择存入的心愿"
-              : activePicker === "fund"
-              ? "选择资金来源"
-              : "选择存入的账户"
-          }}</text>
-          <text class="picker-sheet-close" @tap="closePicker">✕</text>
-        </view>
-        <scroll-view class="picker-sheet-list" scroll-y>
-          <template v-if="activePicker === 'fund'">
-            <view
-              v-for="o in fundOptions"
-              :key="o.key"
-              class="picker-opt"
-              :class="{ active: fundAccountId === o.key }"
-              @tap="pickFund(o.key)"
+    <!-- 心愿/账户/资金来源选择弹窗：复用 BottomSheetModal（标题左对齐） -->
+    <BottomSheetModal
+      :show="!!activePicker"
+      :title="pickerTitle"
+      title-align="left"
+      @close="closePicker"
+      @mask-click="closePicker"
+    >
+      <scroll-view class="picker-sheet-list" scroll-y>
+        <template v-if="activePicker === 'fund'">
+          <view
+            v-for="o in fundOptions"
+            :key="o.key"
+            class="picker-opt"
+            :class="{ active: fundAccountId === o.key }"
+            @tap="pickFund(o.key)"
+          >
+            <text class="picker-opt-name">{{ o.name }}</text>
+            <text class="picker-opt-sub">{{ o.sub }}</text>
+            <image
+              v-if="fundAccountId === o.key"
+              class="picker-opt-check"
+              :src="cdn('/app_static/images/icon_selected.png')"
+              mode="aspectFit"
+            />
+          </view>
+        </template>
+        <template v-else-if="activePicker === 'wish'">
+          <view
+            v-for="w in wishes"
+            :key="w._id"
+            class="picker-opt"
+            :class="{ active: pickerWishId === w._id }"
+            @tap="pickWish(w)"
+          >
+            <text class="picker-opt-name">{{ w.name }}</text>
+            <text class="picker-opt-sub">已存 ¥{{ formatFen(w.saved_amount || 0) }}</text>
+            <image
+              v-if="pickerWishId === w._id"
+              class="picker-opt-check"
+              :src="cdn('/app_static/images/icon_selected.png')"
+              mode="aspectFit"
+            />
+          </view>
+          <view v-if="!wishes.length" class="picker-empty">
+            <image
+              class="picker-empty-img"
+              :src="cdn('/app_static/images/icon_empty_wish.png?v=20261219')"
+              mode="aspectFit"
+            />
+            <text>暂无心愿，请先到心愿页创建</text>
+          </view>
+        </template>
+        <template v-else>
+          <view
+            v-for="a in accounts"
+            :key="a._id"
+            class="picker-opt"
+            :class="{ active: pickerAccountId === a._id }"
+            @tap="pickAccount(a)"
+          >
+            <text class="picker-opt-name">{{ a.name }}</text>
+            <text class="picker-opt-sub"
+              >余额 ¥{{ formatFen(a.current_balance || 0) }}</text
             >
-              <text class="picker-opt-name">{{ o.name }}</text>
-              <text class="picker-opt-sub">{{ o.sub }}</text>
-              <image
-                v-if="fundAccountId === o.key"
-                class="picker-opt-check"
-                :src="cdn('/app_static/images/icon_selected.png')"
-                mode="aspectFit"
-              />
-            </view>
-          </template>
-          <template v-else-if="activePicker === 'wish'">
-            <view
-              v-for="w in wishes"
-              :key="w._id"
-              class="picker-opt"
-              :class="{ active: pickerWishId === w._id }"
-              @tap="pickWish(w)"
-            >
-              <text class="picker-opt-name">{{ w.name }}</text>
-              <text class="picker-opt-sub"
-                >已存 ¥{{ formatFen(w.saved_amount || 0) }}</text
-              >
-              <image
-                v-if="pickerWishId === w._id"
-                class="picker-opt-check"
-                :src="cdn('/app_static/images/icon_selected.png')"
-                mode="aspectFit"
-              />
-            </view>
-            <view v-if="!wishes.length" class="picker-empty"
-              >暂无心愿，请先到心愿页创建</view
-            >
-          </template>
-          <template v-else>
-            <view
-              v-for="a in accounts"
-              :key="a._id"
-              class="picker-opt"
-              :class="{ active: pickerAccountId === a._id }"
-              @tap="pickAccount(a)"
-            >
-              <text class="picker-opt-name">{{ a.name }}</text>
-              <text class="picker-opt-sub"
-                >余额 ¥{{ formatFen(a.current_balance || 0) }}</text
-              >
-              <image
-                v-if="pickerAccountId === a._id"
-                class="picker-opt-check"
-                :src="cdn('/app_static/images/icon_selected.png')"
-                mode="aspectFit"
-              />
-            </view>
-            <view v-if="!accounts.length" class="picker-empty"
-              >暂无资产账户，请先到资产页创建</view
-            >
-          </template>
-        </scroll-view>
-      </view>
-    </view>
+            <image
+              v-if="pickerAccountId === a._id"
+              class="picker-opt-check"
+              :src="cdn('/app_static/images/icon_selected.png')"
+              mode="aspectFit"
+            />
+          </view>
+          <view v-if="!accounts.length" class="picker-empty"
+            >暂无资产账户，请先到资产页创建</view
+          >
+        </template>
+      </scroll-view>
+    </BottomSheetModal>
+
+    <!-- 比例滚轮选择器（自定义组件） -->
+    <WheelPicker
+      :show="percentPickerShow"
+      :value="percentPickerValue"
+      :range="percentRange"
+      title="选择比例"
+      @confirm="onPercentConfirm"
+      @cancel="percentPickerShow = false"
+    />
 
     <!-- 全局数字键盘（单例）：由 main.js 全局注册 -->
     <amount-keyboard />
+    <Toast />
   </view>
-<Toast />
 </template>
 
 <script setup>
@@ -306,7 +306,10 @@ import { useUserStore } from "@/stores/user.js";
 import { formatFen } from "@/utils/money.js";
 import { cdn } from "@/utils/cdn.js";
 import NumInput from "@/components/NumInput.vue";
-import PageHeader from '@/components/PageHeader.vue';
+import PageHeader from "@/components/PageHeader.vue";
+import WheelPicker from "@/components/WheelPicker.vue";
+import GlassActionBar from "@/components/GlassActionBar.vue";
+import BottomSheetModal from "@/components/BottomSheetModal.vue";
 import { todayDateKey } from "@/utils/date.js";
 
 const {
@@ -353,24 +356,24 @@ const targets = computed(() => {
   const list = [
     {
       key: "wish",
-      icon: cdn("/app_static/images/icon_save_to_wish.png"),
+      icon: cdn("/app_static/images/icon_deposit_wish.png?v=20261219"),
       name: "存入心愿",
     },
     {
       key: "savings_pool",
-      icon: cdn("/app_static/images/icon_save_to_pool.png"),
+      icon: cdn("/app_static/images/icon_deposit_pool.png?v=20261219"),
       name: "存入存款池",
     },
     {
       key: "account",
-      icon: cdn("/app_static/images/icon_save_to_account.png"),
+      icon: cdn("/app_static/images/icon_deposit_account.png?v=20261219"),
       name: "存入账户",
     },
   ];
   if (isDayDim.value)
     list.push({
       key: "roll_over",
-      icon: cdn("/app_static/images/con_rollover_quota.png"),
+      icon: cdn("/app_static/images/icon_deposit_rollover.png"),
       name: "滚存次日",
     });
   return list;
@@ -459,6 +462,14 @@ const openPicker = (type) => {
 const closePicker = () => {
   activePicker.value = "";
 };
+// 弹窗标题（传给 BottomSheetModal）
+const pickerTitle = computed(() =>
+  activePicker.value === "wish"
+    ? "选择存入的心愿"
+    : activePicker.value === "fund"
+    ? "选择资金来源"
+    : "选择存入的账户"
+);
 const pickerWishId = computed(() => selectedWishId.value);
 const pickerAccountId = computed(() => selectedAccountId.value);
 const currentWish = computed(
@@ -627,8 +638,15 @@ const applyPercent = (i) => {
   percentIndex.value = i;
   percentInput.value = String(i);
 };
-// 下拉选择
-const onPercentChange = (e) => applyPercent(Number(e.detail.value) || 0);
+// 自定义比例滚轮选择
+const percentPickerShow = ref(false);
+const openPercentPicker = () => {
+  percentPickerShow.value = true;
+};
+const onPercentConfirm = (i) => {
+  percentPickerShow.value = false;
+  applyPercent(i);
+};
 // 手动输入 0~99，超出范围自动收敛到边界值
 const onPercentInput = (e) => {
   const digits = String(e.detail.value || "").replace(/[^\d]/g, "");
@@ -758,24 +776,26 @@ onMounted(async () => {
 
 <style scoped lang="scss">
 .alloc-page {
-  // 本地补充色板（主题变量未覆盖的中间色/半透明，统一走 CSS 自定义属性）
-  --sa-bg: #f2fcf2;
+  // 本地补充色板：已切换为 g 系列（海盐蓝白）+ ink 系列主题色。
+  // 变量名沿用历史命名以最小化改动；能引用全局主题变量的直接引用，半透明写对应色值。
+  --sa-bg: var(--g0);
   --sa-white: #fff;
   --sa-white-72: rgba(255, 255, 255, 0.72);
   --sa-white-85: rgba(255, 255, 255, 0.85);
-  --sa-green: #4fd974;
-  --sa-green-soft: rgba(242, 252, 242, 0.8);
-  --sa-green-border: rgba(194, 242, 200, 0.4);
-  --sa-green-tint: rgba(37, 204, 93, 0.1);
-  --sa-green-shadow: rgba(37, 204, 93, 0.3);
-  --sa-caret: #c2f2c8;
-  --sa-muted: #c2d6c8;
-  --sa-divider: rgba(15, 28, 20, 0.06);
-  --sa-mask: rgba(15, 28, 20, 0.4);
-  --sa-blue-light: #7cc4fa;
-  --sa-blue: #3b9de8;
-  --sa-blue-shadow: rgba(59, 157, 232, 0.3);
+  --sa-green: var(--g5); // 历史命名，现为主蓝 g5
+  --sa-green-soft: rgba(228, 245, 253, 0.8); // g1
+  --sa-green-border: rgba(184, 228, 255, 0.4); // g2-1
+  --sa-green-tint: rgba(105, 190, 254, 0.1); // g5
+  --sa-green-shadow: rgba(105, 190, 254, 0.3); // g5
+  --sa-caret: var(--g3);
+  --sa-muted: var(--ink4);
+  --sa-divider: rgba(28, 36, 54, 0.07); // ink 蓝灰
+  --sa-mask: rgba(28, 36, 54, 0.42); // ink 蓝灰
+  --sa-blue-light: var(--g9);
+  --sa-blue: var(--g7);
+  --sa-blue-shadow: rgba(67, 174, 246, 0.3); // g7
 
+  position: relative; // 给 absolute 底部栏提供定位基准
   width: 750rpx;
   height: 100vh;
   margin: 0 auto;
@@ -785,22 +805,18 @@ onMounted(async () => {
   overflow: hidden;
 }
 
-// 滚动区：占满剩余高度；min-height:0 让 flex 子项可被压缩，给固定按钮栏让位
+// 滚动区：占满高度
 .page-scroll {
   flex: 1;
   min-height: 0;
 }
-
-// 确认按钮栏：固定底部，不随内容滚动
-.confirm-bar {
-  flex-shrink: 0; // 不被 scroll-view 的 flex:1 挤出屏幕
-  padding: 20rpx 32rpx;
-  // 底部安全区：iPhone 小黑条/手势条（旧 iOS 用 constant 兜底）
-  padding-bottom: calc(20rpx + constant(safe-area-inset-bottom));
-  padding-bottom: calc(20rpx + env(safe-area-inset-bottom));
-  background: var(--sa-white-85);
-  border-top: 2rpx solid var(--sa-divider);
+// 底部占位：作为滚动内容的一部分延伸到悬浮栏后，玻璃栏才有内容可透出。
+// 高度需大于悬浮栏实际高度，留余量确保滚到底能看全最后一项（与 limit-setting 同款 380rpx）
+.bottom-placeholder {
+  height: 380rpx;
 }
+
+// 底部悬浮操作栏样式已抽到 GlassActionBar 组件，此处不再定义
 
 .topbar {
   display: flex;
@@ -978,7 +994,7 @@ onMounted(async () => {
   transition: all 0.18s;
 
   &.active {
-    background: linear-gradient(135deg, var(--sa-green), var(--g5));
+    background: linear-gradient(135deg, var(--g2), var(--g5));
     border-color: transparent;
 
     .target-name {
@@ -1040,13 +1056,20 @@ onMounted(async () => {
 }
 .amount-quick {
   display: flex;
+  align-items: center; // 两个按钮垂直居中对齐到同一水平线
   gap: 16rpx;
 }
 .quick-btn {
+  display: flex; // flex 让文字水平+垂直双向居中
+  align-items: center;
+  justify-content: center;
   font-size: 22rpx;
   font-weight: 700;
   color: var(--g5);
-  padding: 8rpx 24rpx;
+  width: 96rpx;
+  box-sizing: border-box;
+  height: 60rpx; // 与比例输入框等高
+  padding: 0 16rpx;
   border-radius: 999rpx;
   background: var(--sa-green-tint);
   cursor: pointer;
@@ -1055,7 +1078,9 @@ onMounted(async () => {
   display: flex;
   align-items: center;
   gap: 4rpx;
-  padding: 8rpx 20rpx;
+  height: 60rpx; // 与「全部」按钮等高
+  box-sizing: border-box;
+  padding: 0 20rpx;
   border-radius: 999rpx;
   background: var(--sa-green-tint);
 }
@@ -1072,12 +1097,15 @@ onMounted(async () => {
   color: var(--g5);
 }
 .combo-picker {
-  display: block;
+  display: flex; // % 和 ▼ 作为整体点击区，点任意处都能弹出滚轮
+  align-items: center;
+  gap: 4rpx;
+  height: 60rpx;
+  cursor: pointer;
 }
 .combo-caret-wrap {
   width: 36rpx;
   height: 36rpx;
-  margin-right: -8rpx;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1156,53 +1184,18 @@ onMounted(async () => {
   color: var(--sa-muted);
 }
 
-// —— 底部选择弹窗 ——
-.picker-mask {
-  position: fixed;
-  left: 0;
-  right: 0;
-  top: 0;
-  bottom: 0;
-  background: var(--sa-mask);
-  z-index: 999;
-  display: flex;
-  align-items: flex-end;
-  justify-content: center;
-}
-.picker-sheet {
-  width: 750rpx;
-  max-height: 72vh;
-  background: var(--sa-white);
-  border-radius: 48rpx 48rpx 0 0;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-
-  &-head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 32rpx 36rpx 24rpx;
-    border-bottom: 2rpx solid var(--sa-divider);
-  }
-  &-title {
-    font-size: 30rpx;
-    font-weight: 800;
-    color: var(--ink);
-  }
-  &-close {
-    font-size: 32rpx;
-    color: var(--ink4);
-    padding: 8rpx 16rpx;
-    cursor: pointer;
-  }
-  &-list {
-    max-height: 56vh;
-    padding: 16rpx 24rpx 32rpx;
-    // 底部安全区：iPhone 小黑条/手势条（旧 iOS 用 constant 兜底）
-    padding-bottom: calc(32rpx + constant(safe-area-inset-bottom));
-    padding-bottom: calc(32rpx + env(safe-area-inset-bottom));
-  }
+// —— 底部选择弹窗（外壳/标题/关闭已由 BottomSheetModal 提供）——
+// 列表：不设负 margin（uni-app 的 scroll-view 负 margin 会只左移导致内容偏左），
+// 宽度 100% 落在组件 body 的 padding 内，自然水平居中
+.picker-sheet-list {
+  width: 100%;
+  box-sizing: border-box;
+  max-height: 56vh;
+  margin: 0;
+  padding: 16rpx 0 32rpx;
+  // 底部安全区：iPhone 小黑条/手势条（旧 iOS 用 constant 兜底）
+  padding-bottom: calc(32rpx + constant(safe-area-inset-bottom));
+  padding-bottom: calc(32rpx + env(safe-area-inset-bottom));
 }
 .picker-opt {
   display: flex;
@@ -1236,10 +1229,17 @@ onMounted(async () => {
   flex-shrink: 0;
 }
 .picker-empty {
-  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 20rpx;
   padding: 60rpx 0;
   font-size: 26rpx;
   color: var(--ink4);
+}
+.picker-empty-img {
+  width: 240rpx;
+  height: 180rpx; // 4:3，与 icon_empty_wish.png 同比例
 }
 
 .history-label {
@@ -1259,23 +1259,7 @@ onMounted(async () => {
   font-size: 36rpx;
   color: var(--sa-caret);
 }
-.confirm-btn {
-  width: 100%;
-  padding: 28rpx;
-  border-radius: 32rpx;
-  background: linear-gradient(135deg, var(--sa-green), var(--g5));
-  text-align: center;
-  color: var(--sa-white);
-  font-size: 28rpx;
-  font-weight: 800;
-  cursor: pointer;
-  box-shadow: 0 8rpx 40rpx var(--sa-green-shadow);
-}
-.confirm-btn.disabled {
-  opacity: 0.45;
-  filter: grayscale(0.6);
-  pointer-events: none;
-}
+// 确认按钮样式已抽到 GlassActionBar 组件，此处不再定义
 
 .empty-text {
   font-size: 28rpx;
@@ -1289,4 +1273,118 @@ onMounted(async () => {
   color: var(--ink4);
   display: block;
 }
+
+/* ===== 液态玻璃卡片（与 limit-setting 同款：边缘折射晕带 + 整圈彩边 + 清透折射） =====
+   覆盖全局 .glass-hero/.glass-mid/.glass-thin 的白底与阴影；no box-shadow。 */
+.liquid-glass {
+  position: relative;
+  border: 0;
+  background-color: transparent; // 覆盖全局玻璃卡的白底，保持近全透
+  /* 边缘折射晕带：外扩一圈强滤镜，mask 挖空中心只留边缘环带扭曲背景 */
+  &::before {
+    content: "";
+    position: absolute;
+    inset: -12rpx;
+    border-radius: 44rpx;
+    z-index: 0;
+    pointer-events: none;
+    backdrop-filter: blur(24rpx) saturate(240%) contrast(1.3) brightness(1.1)
+      hue-rotate(-8deg);
+    -webkit-backdrop-filter: blur(24rpx) saturate(240%) contrast(1.3) brightness(1.1)
+      hue-rotate(-8deg);
+    -webkit-mask: radial-gradient(
+      ellipse at 50% 50%,
+      transparent calc(100% - 26rpx),
+      #000 calc(100% - 8rpx)
+    );
+    mask: radial-gradient(
+      ellipse at 50% 50%,
+      transparent calc(100% - 26rpx),
+      #000 calc(100% - 8rpx)
+    );
+  }
+  /* 整圈彩边：由 glass-edge-N 变体提供 SVG 描边；这里给默认白蓝描边兜底 */
+  &::after {
+    content: "";
+    position: absolute;
+    inset: -2rpx;
+    border-radius: inherit;
+    z-index: 0;
+    pointer-events: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 686 200' preserveAspectRatio='none'%3E%3Cdefs%3E%3ClinearGradient id='t' x1='0' y1='0' x2='1' y2='0'%3E%3Cstop offset='0' stop-color='%23FFFFFF' stop-opacity='.25'/%3E%3Cstop offset='.14' stop-color='%23FFFFFF' stop-opacity='.08'/%3E%3Cstop offset='.24' stop-color='%23FFFFFF' stop-opacity='0'/%3E%3Cstop offset='.5' stop-color='%2345BEFF' stop-opacity='.5'/%3E%3Cstop offset='.76' stop-color='%23FFFFFF' stop-opacity='0'/%3E%3Cstop offset='.86' stop-color='%23FFFFFF' stop-opacity='.08'/%3E%3Cstop offset='1' stop-color='%23FFFFFF' stop-opacity='.25'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect x='1' y='1' width='684' height='198' rx='32' fill='none' stroke='url(%23t)' stroke-width='2'/%3E%3C/svg%3E");
+    background-size: 100% 100%;
+    background-repeat: no-repeat;
+  }
+  background-image:
+    /* 折射亮环：纯中性白 */ radial-gradient(
+      ellipse at 50% 50%,
+      transparent 52%,
+      rgba(255, 255, 255, 0.12) 68%,
+      rgba(255, 255, 255, 0.55) 84%,
+      rgba(255, 255, 255, 0.3) 92%,
+      rgba(255, 255, 255, 0.24) 96%,
+      rgba(255, 255, 255, 0.72) 100%
+    ),
+    radial-gradient(circle at 8% 20%, rgba(255, 255, 255, 0.65), transparent 32%),
+    radial-gradient(circle at 92% 10%, rgba(255, 255, 255, 0.22), transparent 46%),
+    linear-gradient(
+      135deg,
+      rgba(255, 255, 255, 0.1),
+      rgba(255, 255, 255, 0.02) 55%,
+      rgba(255, 255, 255, 0.06)
+    );
+  backdrop-filter: blur(3rpx) saturate(135%) contrast(1.04) brightness(1.03)
+    hue-rotate(-4deg);
+  -webkit-backdrop-filter: blur(3rpx) saturate(135%) contrast(1.04) brightness(1.03)
+    hue-rotate(-4deg);
+  box-shadow: none; // 去掉全局玻璃卡阴影
+  /* 内容浮在玻璃伪元素之上（列具体 class，避免 wxss 不支持通配符 *） */
+  .surplus-label,
+  .surplus-amount-row,
+  .surplus-date,
+  .section-title,
+  .target-row,
+  .target-detail,
+  .amount-block,
+  .amount-quick,
+  .picker-field,
+  .detail-title,
+  .detail-sub,
+  .history-label,
+  .history-arrow {
+    position: relative;
+    z-index: 1;
+  }
+}
+
+/* 液态玻璃彩边变体：白 → 浅彩 → 蓝 → 浅彩 → 白（与 limit-setting 同款） */
+@function edge-svg($x1, $y1, $x2, $y2, $blue, $c1, $c2, $vbh: 200) {
+  $a: $blue - 0.22;
+  $b: $blue - 0.11;
+  $c: $blue + 0.11;
+  $d: $blue + 0.22;
+  @if $a < 0 {
+    $a: 0;
+  }
+  @if $b < 0 {
+    $b: 0;
+  }
+  @if $c > 1 {
+    $c: 1;
+  }
+  @if $d > 1 {
+    $d: 1;
+  }
+  $vh: $vbh - 2;
+  @return url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 686 #{$vbh}' preserveAspectRatio='none'%3E%3Cdefs%3E%3ClinearGradient id='t' x1='#{$x1}' y1='#{$y1}' x2='#{$x2}' y2='#{$y2}'%3E%3Cstop offset='0' stop-color='%23FFFFFF' stop-opacity='.45'/%3E%3Cstop offset='#{$a}' stop-color='#{$c1}' stop-opacity='.32'/%3E%3Cstop offset='#{$b}' stop-color='%237CCBFF' stop-opacity='.26'/%3E%3Cstop offset='#{$blue}' stop-color='%236DBCF7' stop-opacity='.28'/%3E%3Cstop offset='#{$c}' stop-color='%237CCBFF' stop-opacity='.26'/%3E%3Cstop offset='#{$d}' stop-color='#{$c2}' stop-opacity='.32'/%3E%3Cstop offset='1' stop-color='%23FFFFFF' stop-opacity='.45'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect x='1' y='1' width='684' height='#{$vh}' rx='32' fill='none' stroke='url(%23t)' stroke-width='2'/%3E%3C/svg%3E");
+}
+.liquid-glass.glass-edge-1::after {
+  background-image: edge-svg(0, 0, 1, 0, 0.25, "%23C3B5F5", "%23C3B5F5");
+} // 淡紫
+.liquid-glass.glass-edge-2::after {
+  background-image: edge-svg(0, 0, 1, 0, 0.75, "%23F2E2A8", "%23F2E2A8", 400);
+} // 淡黄（内容较高，viewBox 400）
+.liquid-glass.glass-edge-3::after {
+  background-image: edge-svg(0, 0, 0, 1, 0.3, "%23F4BED4", "%23F4BED4");
+} // 淡粉
 </style>

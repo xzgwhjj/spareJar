@@ -118,6 +118,7 @@ export const ACTIONS = Object.freeze({
   UPDATE_CATEGORY: 'updateCategory',
   DELETE_CATEGORY: 'deleteCategory',
   REORDER_CATEGORIES: 'reorderCategories',
+  CLEANUP_DUPLICATE_CATEGORIES: 'cleanupDuplicateCategories',
   UPDATE_SETTINGS: 'updateSettings',
   SAVE_BUDGET_PLAN: 'saveBudgetPlan',
   GET_BUDGET_CHANGE_LOG: 'getBudgetChangeLog',
@@ -586,6 +587,14 @@ export function deleteCategory(categoryId, mergeToId = null, options = {}) {
  */
 export function reorderCategories(type, orderedIds) {
   return callSparejar(ACTIONS.REORDER_CATEGORIES, { type, ordered_ids: orderedIds })
+}
+
+/**
+ * 一键清理当前用户的重复 / 旧版残留分类（数据修复用，幂等）。
+ * @returns {Promise<{total:number,duplicateGroups:number,deletedDuplicates:number,removedOrphan:number,redirectedTx:number,redirectedSticker:number,errors:number}>}
+ */
+export function cleanupDuplicateCategories() {
+  return callSparejar(ACTIONS.CLEANUP_DUPLICATE_CATEGORIES, {})
 }
 
 /**

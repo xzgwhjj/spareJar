@@ -167,7 +167,7 @@
             >
               <view class="menu-left"
                 ><text class="menu-icon">📋</text
-                ><text class="menu-label">预算规则</text></view
+                ><text class="menu-label">限额规则</text></view
               >
               <text class="menu-arrow">›</text>
             </view>
@@ -462,7 +462,7 @@
 <script setup>
 import { listTransactions, updateSettings } from "@/api/sparejar.js";
 import { useUserStore } from "@/stores/user.js";
-import { cdn, createCloudImageResolver } from "@/utils/cdn.js";
+import { cdn, createCloudImageResolver, DEFAULT_AVATAR, resolveAvatar } from "@/utils/cdn.js";
 import PageHeader from "@/components/PageHeader.vue";
 import BaseModal from "@/components/BaseModal.vue";
 import { addDaysToDateKey, todayDateKey } from "@/utils/date.js";
@@ -498,17 +498,12 @@ const displayName = computed(() => {
   return "余钱罐用户";
 });
 
-// 用户头像：直接读数据库 users.avatar_url；空值 / cloud:// 未解析 / 加载失败均回退固定默认图
-const DEFAULT_AVATAR = cdn("/app_static/images/icon_goal_flat.png");
+// 用户头像：空值 / 旧系统默认图 / cloud:// 未解析 / 加载失败均回退全站默认图
 const cloud = createCloudImageResolver();
 const avatarFailed = ref(false);
 const avatarUrl = computed(() => {
   if (avatarFailed.value) return DEFAULT_AVATAR;
-  const raw = state.user && state.user.avatar_url;
-  if (!raw) return DEFAULT_AVATAR;
-  const src = String(raw);
-  const url = src.startsWith("/") ? cdn(src) : cloud.display(src);
-  return url || DEFAULT_AVATAR;
+  return resolveAvatar(state.user && state.user.avatar_url, cloud.display);
 });
 watch(
   () => state.user && state.user.avatar_url,

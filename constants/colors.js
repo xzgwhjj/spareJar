@@ -1,6 +1,7 @@
 /**
- * JS 侧颜色常量（与 styles/theme/_palette-default.scss 保持同步）
- * 换肤时优先改 SCSS 色板，再同步更新本文件供 inline style / Canvas 使用
+ * JS 侧颜色常量（SCSS 主题的唯一来源为 uni.scss）
+ * 供 inline style / Canvas 等无法读 CSS 变量的场景使用；
+ * 换主题色时以 uni.scss 为准，并同步更新本文件的对应值。
  */
 export const G0 = '#f2fcf2';
 export const G1 = '#e1fae3';

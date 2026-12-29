@@ -22,7 +22,7 @@
     <view v-if="centerTab" class="center-fab" @click="handleTabClick({ tab: centerTab })">
       <view class="fab-lottie-wrap">
         <image
-          :src="cdn('/app_static/images/icon_add_animated.gif')"
+          :src="cdn('/app_static/images/icon_tabbar_add_loop.gif?v=20261219')"
           class="fab-gif"
           mode="aspectFit"
         />
@@ -70,46 +70,54 @@ onUnmounted(() => {
   uni.$off("show-tabbar", onShowTabbar);
 });
 
+// tabbar 图标统一走 CDN；换图后改版本号强制刷新缓存（CDN 与 WebView 都按 URL 缓存）
+const TAB_ICON_VER = "20261219";
+// ver 可选：单张图更新时传独立版本号，只破这一张的缓存，不影响其他图标
+const tabIcon = (name, ext = "png", ver = TAB_ICON_VER) =>
+  cdn(`/app_static/images/${name}.${ext}?v=${ver}`);
+
 const tabs = [
   {
     key: "home",
     label: "首页",
     path: "/pages/index/index",
     center: false,
-    icon: "/static/images/icon_index.png",
-    activeIcon: "/static/images/icon_index_active.png",
+    icon: tabIcon("icon_tabbar_home"),
+    // 此图单独更新过，用独立版本号破缓存
+    activeIcon: tabIcon("icon_tabbar_home_selected", "png", "20261219"),
   },
   {
     key: "book",
     label: "账本",
     path: "/pages/ledger/ledger",
     center: false,
-    icon: "/static/images/icon_book.png",
-    activeIcon: "/static/images/icon_book_active.png",
+    icon: tabIcon("icon_tabbar_ledger"),
+    activeIcon: tabIcon("icon_tabbar_ledger_selected"),
   },
   {
     key: "record",
     label: "记一笔",
     center: true,
     path: "/pages/add-record/add-record",
-    icon: "/static/images/icon_record.png",
-    activeIcon: "/static/images/icon_record.png",
+    // 右侧圆形按钮走 gif 动画（与模板一致）
+    icon: cdn("/app_static/images/icon_tabbar_add_loop.gif?v=20261219"),
+    activeIcon: cdn("/app_static/images/icon_tabbar_add_loop.gif?v=20261219"),
   },
   {
     key: "challenge",
     label: "挑战",
     center: false,
     path: "/pages/challenge/challenge",
-    icon: "/static/images/icon_challenge.png",
-    activeIcon: "/static/images/icon_challenge_active.png",
+    icon: tabIcon("icon_tabbar_challenge"),
+    activeIcon: tabIcon("icon_tabbar_challenge_selected"),
   },
   {
     key: "wish",
     label: "心愿",
     center: false,
     path: "/pages/wish/wish",
-    icon: "/static/images/icon_wish.png",
-    activeIcon: "/static/images/icon_wish_active.png",
+    icon: tabIcon("icon_tabbar_wish"),
+    activeIcon: tabIcon("icon_tabbar_wish_selected"),
   },
 ];
 
@@ -291,87 +299,20 @@ const handleTabClick = (item) => {
     }
   }
 
-  /* 右侧独立的圆形「记一笔」按钮：同款液态玻璃 + 边缘折射晕带 */
+  /* 右侧独立的圆形「记一笔」按钮：gif 自带浅蓝圆形 + 加号，直接当按钮，
+     去掉原液态玻璃圈（避免圈中圈）；容器仅保留尺寸与点击热区 */
   .center-fab {
     pointer-events: auto;
     flex-shrink: 0;
     width: 104rpx;
     height: 104rpx;
-    border-radius: 50%;
-    border: 0;
-    position: relative;
-    /* 边缘折射晕带：圆形版（mask 挖空中心，外圈强滤镜拉扯背景） */
-    &::before {
-      content: "";
-      position: absolute;
-      inset: -12rpx;
-      border-radius: 50%;
-      z-index: 0;
-      pointer-events: none;
-      /* 强折射：底下滚过的内容在边缘环带被放大/增艳/色相偏移，产生「光被玻璃拆开」的特效；
-         玻璃本体仍纯白无蓝，这里只作用于透过的背景 */
-      backdrop-filter: blur(24rpx) saturate(240%) contrast(1.3) brightness(1.1) hue-rotate(-8deg);
-      -webkit-backdrop-filter: blur(24rpx) saturate(240%) contrast(1.3) brightness(1.1) hue-rotate(-8deg);
-      -webkit-mask: radial-gradient(
-        circle at 50% 50%,
-        transparent calc(100% - 26rpx),
-        #000 calc(100% - 8rpx)
-      );
-      mask: radial-gradient(
-        circle at 50% 50%,
-        transparent calc(100% - 26rpx),
-        #000 calc(100% - 8rpx)
-      );
-    }
-    /* 整圈彩色亮边：圆形 SVG 描边，与主条同款色标，贴合圆形无接缝 */
-    &::after {
-      content: "";
-      position: absolute;
-      inset: -2rpx;
-      z-index: 0;
-      pointer-events: none;
-      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 104 104'%3E%3Cdefs%3E%3ClinearGradient id='f' x1='0' y1='0' x2='1' y2='0'%3E%3Cstop offset='0' stop-color='%23FF965A' stop-opacity='.25'/%3E%3Cstop offset='.14' stop-color='%23FF965A' stop-opacity='.08'/%3E%3Cstop offset='.24' stop-color='%23FFFFFF' stop-opacity='0'/%3E%3Cstop offset='.5' stop-color='%2345BEFF' stop-opacity='.5'/%3E%3Cstop offset='.76' stop-color='%23FFFFFF' stop-opacity='0'/%3E%3Cstop offset='.86' stop-color='%23FF965A' stop-opacity='.08'/%3E%3Cstop offset='1' stop-color='%23FF965A' stop-opacity='.25'/%3E%3C/linearGradient%3E%3C/defs%3E%3Ccircle cx='52' cy='52' r='51' fill='none' stroke='url(%23f)' stroke-width='2'/%3E%3C/svg%3E");
-      background-size: 100% 100%;
-      background-repeat: no-repeat;
-    }
-    background-image: radial-gradient(
-        ellipse at 50% 50%,
-        transparent 52%,
-        rgba(255, 255, 255, 0.12) 68%,
-        rgba(255, 255, 255, 0.55) 84%,
-        rgba(255, 255, 255, 0.3) 92%,
-        rgba(255, 255, 255, 0.24) 96%,
-        rgba(255, 255, 255, 0.72) 100%
-      ),
-      radial-gradient(circle at 10% 12%, rgba(255, 255, 255, 0.65), transparent 32%),
-      radial-gradient(circle at 90% 88%, rgba(255, 255, 255, 0.22), transparent 46%),
-      linear-gradient(
-        135deg,
-        rgba(255, 255, 255, 0.1),
-        rgba(255, 255, 255, 0.02) 55%,
-        rgba(255, 255, 255, 0.06)
-      );
-    backdrop-filter: blur(3rpx) saturate(135%) contrast(1.04) brightness(1.03) hue-rotate(-4deg);
-    -webkit-backdrop-filter: blur(3rpx) saturate(135%) contrast(1.04) brightness(1.03) hue-rotate(-4deg);
-    box-shadow: inset 0 0 0 2rpx rgba(255, 255, 255, 0.6),
-      inset 0 3rpx 4rpx rgba(255, 255, 255, 0.85),
-      inset 3rpx 0 5rpx rgba(255, 255, 255, 0.5),
-      inset 0 -3rpx 6rpx rgba(28, 36, 54, 0.12),
-      inset -3rpx 0 6rpx rgba(28, 36, 54, 0.1),
-      inset 3rpx 0 6rpx rgba(255, 255, 255, 0.26),
-      inset -3rpx 0 6rpx rgba(255, 255, 255, 0.3),
-      inset 0 10rpx 18rpx -10rpx rgba(255, 255, 255, 0.4),
-      inset 0 0 12rpx rgba(255, 255, 255, 0.32), inset 0 0 34rpx rgba(255, 255, 255, 0.14);
     display: flex;
     align-items: center;
     justify-content: center;
 
-    /* 动画 gif 容器：正方形画布区域，抬到晕带/色散环之上 */
     .fab-lottie-wrap {
-      width: 70rpx;
-      height: 70rpx;
-      position: relative;
-      z-index: 1;
+      width: 104rpx;
+      height: 104rpx;
 
       .fab-gif {
         width: 100%;

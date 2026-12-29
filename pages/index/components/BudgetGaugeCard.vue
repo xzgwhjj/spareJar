@@ -48,7 +48,11 @@
       <!-- 悬浮小卡片组：一排在动画上方，底部与动画顶部略叠加 -->
       <view class="hud-row">
         <!-- ① 金额框 -->
-        <view class="mini-card mini-card--amount" :class="{ 'is-over': over }">
+        <view
+          class="mini-card mini-card--amount"
+          :class="{ 'is-over': over }"
+        >
+          <image class="amount-bg" :src="jarBalanceBg" mode="aspectFill" />
           <text class="mini-label">{{ hudLabel }}</text>
           <!-- 完整金额气泡（点击金额切换显示） -->
           <view v-if="showAmountTip" class="amount-tip" @tap.stop>
@@ -63,7 +67,11 @@
         </view>
 
         <!-- ② 今日进度框：横向填充色 + 中间 % / 已用 -->
-        <view class="mini-card mini-card--gauge" :class="{ 'is-over': over }">
+        <view
+          class="mini-card mini-card--gauge"
+          :class="{ 'is-over': over }"
+          :style="{ backgroundImage: `url(${todayCostBg})` }"
+        >
           <view
             class="mini-fill"
             :class="{ 'loop-fill': !hasLimit }"
@@ -87,6 +95,7 @@
           v-if="poolBar.show"
           class="mini-card mini-card--gauge mini-card--pool"
           :class="{ 'is-over': poolBar.breached }"
+          :style="{ backgroundImage: `url(${remainBudgetBg})` }"
         >
           <view class="mini-fill" :style="poolFillStyle" />
           <view class="mini-body">
@@ -259,50 +268,27 @@ const props = defineProps({
 const store = useUserStore();
 const { state, categoryMap, isOverLimit, checkLoggedIn } = store;
 
-// ===== 临时样式预览数据（看完效果把 MOCK_PREVIEW 改回 false 即可恢复真实数据）=====
-const MOCK_PREVIEW = true;
-const MOCK = {
-  dailyLimitFen: 50000, // 固定限额 ¥500
-  totalDailyLimitFen: 60000, // 总限额 ¥600
-  spentTodayFen: 40800, // 今日已用 ¥408 → 今日进度 68%
-  leftTodayFen: 19200, // 还可花 ¥192
-  monthPoolFen: 200000, // 月池 ¥2000
-  monthConsumedFen: 76000, // 本月已用 ¥760 → 月进度 38%
-  monthPoolMovedOutFen: 0,
-  yearPoolFen: 200000,
-  yearConsumedFen: 84000, // 本年已用 ¥840 → 年进度 42%
-  yearPoolMovedOutFen: 0,
-  limitDim: "month", // day=2 框 / month|year=3 框
-  isOver: false,
-  transactions: [
-    // 测试：交通 + 餐饮 两个分类的轮播
-    { _id: "m3", type: "expense", amount: 2600, category_name: "交通" },
-    { _id: "m4", type: "expense", amount: 3200, category_name: "交通" },
-    { _id: "m5", type: "expense", amount: 3500, category_name: "餐饮" },
-    { _id: "m6", type: "expense", amount: 1800, category_name: "餐饮" },
-  ],
-};
-// 预览时覆盖 store 的金额/池数值；关闭时原样透传真实数据
-const mockVal = (key, realRef) =>
-  computed(() => (MOCK_PREVIEW ? MOCK[key] : realRef.value));
-const dailyLimitFen = mockVal("dailyLimitFen", store.dailyLimitFen);
-const totalDailyLimitFen = mockVal("totalDailyLimitFen", store.totalDailyLimitFen);
-const spentTodayFen = mockVal("spentTodayFen", store.spentTodayFen);
-const leftTodayFen = mockVal("leftTodayFen", store.leftTodayFen);
-const monthPoolFen = mockVal("monthPoolFen", store.monthPoolFen);
-const monthConsumedFen = mockVal("monthConsumedFen", store.monthConsumedFen);
-const yearPoolFen = mockVal("yearPoolFen", store.yearPoolFen);
-const yearConsumedFen = mockVal("yearConsumedFen", store.yearConsumedFen);
-const monthPoolMovedOutFen = mockVal("monthPoolMovedOutFen", store.monthPoolMovedOutFen);
-const yearPoolMovedOutFen = mockVal("yearPoolMovedOutFen", store.yearPoolMovedOutFen);
-const txList = computed(() =>
-  MOCK_PREVIEW ? MOCK.transactions : state.dashboard.transactions || []
-);
+// 金额/池数值直接取 store 真实数据
+const dailyLimitFen = store.dailyLimitFen;
+const totalDailyLimitFen = store.totalDailyLimitFen;
+const spentTodayFen = store.spentTodayFen;
+const leftTodayFen = store.leftTodayFen;
+const monthPoolFen = store.monthPoolFen;
+const monthConsumedFen = store.monthConsumedFen;
+const yearPoolFen = store.yearPoolFen;
+const yearConsumedFen = store.yearConsumedFen;
+const monthPoolMovedOutFen = store.monthPoolMovedOutFen;
+const yearPoolMovedOutFen = store.yearPoolMovedOutFen;
+const txList = computed(() => state.dashboard.transactions || []);
 
-// ===== 测试：今日有记账记录时，展示这些记录所属分类的 CDN 图标轮播 =====
+// ===== 今日有记账记录时，展示这些记录所属分类的 CDN 图标轮播 =====
 // 15 个分类与 CDN 图标一一对应，资源统一放在 /app_static/images/ 下
 // 换图后改这里的版本号即可强制刷新缓存（CDN 与 WebView 都会按 URL 缓存）
-const ICON_VER = "20261126";
+const ICON_VER = "20261215c";
+// HUD 三卡背景插画（换图后改 ICON_VER 即可破缓存）
+const jarBalanceBg = cdn(`/app_static/images/icon_jar_balance.png?v=${ICON_VER}`);
+const todayCostBg = cdn(`/app_static/images/icon_today_cost.png?v=${ICON_VER}`);
+const remainBudgetBg = cdn(`/app_static/images/icon_remain_budget.png?v=${ICON_VER}`);
 const catIcon = (name) => cdn(`/app_static/images/${name}.png?v=${ICON_VER}`);
 // 统一给图标 URL 加版本参数，破缓存（兼容已有的 ? 查询串）
 const withIconVer = (url) => {
@@ -461,12 +447,13 @@ function onJarTouchStart(e) {
   jarTouchStart = t ? { x: t.clientX, y: t.clientY } : null;
 }
 function onJarTouchEnd(e) {
-  if (!jarTouchStart) return;
-  const t = e && e.changedTouches && e.changedTouches[0];
+  const start = jarTouchStart;
   jarTouchStart = null;
+  if (!start) return;
+  const t = e && e.changedTouches && e.changedTouches[0];
   if (!t) return;
-  const dy = t.clientY - jarTouchStart.y;
-  const dx = t.clientX - jarTouchStart.x;
+  const dy = t.clientY - start.y;
+  const dx = t.clientX - start.x;
   // 明显向下、且纵向主导才展开（避开横向切分类与页面滚动）
   if (dy > OPEN_THRESHOLD && dy > Math.abs(dx) * 1.2) {
     suppressGoAdd = true;
@@ -490,9 +477,7 @@ function closePreview() {
   previewVisible.value = false;
 }
 
-const over = computed(() =>
-  MOCK_PREVIEW ? MOCK.isOver : props.isOver || isOverLimit.value
-);
+const over = computed(() => props.isOver || isOverLimit.value);
 const isYearOver = computed(() => props.overKind === "year");
 const isMonthOver = computed(() => props.overKind === "month");
 const badgeIcon = computed(() => (isYearOver.value ? "🚨" : "⚠️"));
@@ -539,9 +524,7 @@ const spentPct = computed(() => {
 });
 // 月/年维度次级池进度条：日维度不显示；月维度展示本月池，年维度展示本年池
 const poolBar = computed(() => {
-  const dim = MOCK_PREVIEW
-    ? MOCK.limitDim
-    : (state.settings && state.settings.limit_dim) || "day";
+  const dim = (state.settings && state.settings.limit_dim) || "day";
   let poolFen = 0;
   let consumedFen = 0;
   let movedOutFen = 0;
@@ -581,13 +564,14 @@ const poolBar = computed(() => {
 // 0% 不给最小长度（保持空轨，表示还没开始花）。
 // 最小长度兜底：小卡片填充层在进度极低时仍可见一丝颜色。
 const BAR_MIN_WIDTH = "16rpx";
-const OVER_GRADIENT = "linear-gradient(90deg,#ffb3b3,#ff6b6b)";
-// 今日进度条：清透浅蓝→淡青绿渐变（右上 45°），0.5 透明度与池条同为轻盈档；超支仍走红色语义档
+// 纸雕风格：进度条是叠在纸卡上的一条彩色纸带，用不透明清新纸色（不再半透玻璃渐变）；超支仍走红色语义档
+const OVER_GRADIENT = "linear-gradient(90deg,#ffb3b8,#ff7a85)";
+// 今日纸带：清透天蓝→薄荷绿的手工染色纸（右上 45°），明快不灰
 const TODAY_GRADIENT =
-  "linear-gradient(to right top, rgba(214,237,251,0.5), rgba(204,234,251,0.5), rgba(195,230,252,0.5), rgba(184,227,252,0.5), rgba(174,224,252,0.5), rgba(167,224,251,0.5), rgba(159,224,250,0.5), rgba(152,224,248,0.5), rgba(150,227,243,0.5), rgba(151,230,236,0.5), rgba(156,232,229,0.5), rgba(163,234,221,0.5))";
-// 池进度条：清透粉紫渐变（右上 45°），浅粉→紫的柔和回流；整体 0.5 透明度与今日的浅蓝同为轻盈档
+  "linear-gradient(to right top, #d8f0ff, #c7e9fb, #b8e4f6, #a9e2ef, #a6e6dd, #a8ead2)";
+// 池纸带：清新淡紫→粉蓝的手工染色纸（右上 45°），与今日纸带同为明快纸档
 const POOL_GRADIENT =
-  "linear-gradient(to right top, rgba(243,235,247,0.5), rgba(243,229,246,0.5), rgba(245,223,243,0.5), rgba(247,217,240,0.5), rgba(250,211,235,0.5), rgba(248,206,232,0.5), rgba(247,201,230,0.5), rgba(245,196,227,0.5), rgba(237,192,227,0.5), rgba(228,188,226,0.5), rgba(219,184,226,0.5), rgba(209,181,225,0.5))";
+  "linear-gradient(to right top, #e7d9fb, #ddcdf7, #d2c2f3, #c9bff0, #c3c9f2, #bed3f5)";
 const dayFillStyle = computed(() => {
   const pct = hasLimit.value ? spentPct.value : 0;
   return {
@@ -660,6 +644,12 @@ const goAddRecord = () => {
   $ink-title: var(--ink-deep);
   $ink-muted: var(--ink4);
   $ink-sub: var(--ink3);
+
+  // 限额按钮箭头：覆盖全局 .limit-btn-arrow 尺寸，单独改小
+  .limit-btn-arrow {
+    width: 12rpx !important;
+    height: 18rpx !important;
+  }
 
   .bg-glow {
     position: absolute;
@@ -872,7 +862,7 @@ const goAddRecord = () => {
   }
   // 横幅原图 800x360，按 750rpx 满屏宽等比换算约 338rpx 高
   $banner-h: 338rpx;
-  /* 测试：有今日记录时独占品牌区，分类横幅按 750rpx 满屏宽通栏轮播 */
+  /* 有今日记录时独占品牌区，分类横幅按 750rpx 满屏宽通栏轮播 */
   .jar-today {
     // 负 margin 抵消卡片外层 36rpx + jar-wrapper 内边距 24rpx，左边缘对齐屏幕 0
     flex: 0 0 750rpx;
@@ -949,6 +939,10 @@ const goAddRecord = () => {
     margin-bottom: 36rpx;
   }
 
+  /* 纸雕风格 HUD 小卡片：
+     - 层叠纸张：底层纸(::before 偏移) + 面纸(本体) + 折角(::after)，三层 z 轴拉开
+     - 纸张厚度：多层实心 box-shadow 累加出切面厚度，边缘阴影做层间遮挡
+     - 手工纹理：极淡的对角纤维纹 + 纸张噪点，柔和纸色不刺眼 */
   .mini-card {
     position: relative;
     flex: 1;
@@ -960,76 +954,113 @@ const goAddRecord = () => {
     justify-content: center;
     text-align: center;
     padding: 18rpx 10rpx 16rpx;
-    border-radius: 26rpx;
+    border-radius: 26rpx; // 大圆角纸片，柔和清新
     border: 0;
-    /* 今日卡液态玻璃：折射环/高光/色散/描边全部对齐今日填充的浅蓝→淡青绿色域
-       (#d6edfb→#a3eadd)，玻璃与填充同色系；池卡由 &--pool 覆盖成粉紫系 */
-    background-image: radial-gradient(
-        ellipse at 50% 50%,
-        transparent 55%,
-        rgba(255, 255, 255, 0.08) 72%,
-        rgba(255, 255, 255, 0.4) 87%,
-        rgba(167, 224, 251, 0.32) 93%,
-        rgba(163, 234, 221, 0.24) 97%,
-        rgba(255, 255, 255, 0.55) 100%
-      ),
-      radial-gradient(circle at 8% 10%, rgba(255, 255, 255, 0.5), transparent 50%),
-      radial-gradient(circle at 92% 90%, rgba(150, 227, 243, 0.3), transparent 55%),
-      linear-gradient(
-        135deg,
-        rgba(255, 255, 255, 0.1),
-        rgba(255, 255, 255, 0.02) 55%,
-        rgba(214, 237, 251, 0.1)
-      );
-    backdrop-filter: blur(2rpx) saturate(170%) contrast(1.06) brightness(1.02);
-    -webkit-backdrop-filter: blur(2rpx) saturate(170%) contrast(1.06) brightness(1.02);
-    box-shadow:
-      /* 抛光棱：一圈细亮边 */ inset 0 0 0 2rpx rgba(255, 255, 255, 0.6),
-      /* 边缘深度：上/左亮、下/右略暗 */ inset 0 3rpx 4rpx rgba(255, 255, 255, 0.85),
-      inset 3rpx 0 5rpx rgba(255, 255, 255, 0.5),
-      inset 0 -3rpx 6rpx rgba(96, 158, 166, 0.2),
-      inset -3rpx 0 6rpx rgba(96, 158, 166, 0.16),
-      /* 色散：浅蓝↔淡青绿错开 */ inset 2rpx 0 4rpx rgba(163, 234, 221, 0.22),
-      inset -2rpx 0 4rpx rgba(214, 237, 251, 0.26),
-      /* 短/长散射 */ inset 0 0 12rpx rgba(255, 255, 255, 0.32),
-      inset 0 0 34rpx rgba(255, 255, 255, 0.14);
-    outline: 2rpx solid rgba(167, 224, 251, 0.3);
-    outline-offset: -1rpx;
+    background: #f4fbfd; // 纸面主色：清透冰蓝白（今日卡），池卡由 &--pool 覆盖成淡紫白
 
-    /* 池卡专用：玻璃的折射环/高光/色散/描边全部换成粉紫系，
-       与池进度条填充 (#f3ebf7→#d1b5e1) 同色域；今日卡是浅蓝→青绿玻璃配同款填充 */
-    &--pool {
-      background-image: radial-gradient(
-          ellipse at 50% 50%,
-          transparent 55%,
-          rgba(255, 255, 255, 0.08) 72%,
-          rgba(255, 255, 255, 0.4) 87%,
-          rgba(209, 181, 225, 0.32) 93%,
-          rgba(228, 188, 226, 0.24) 97%,
-          rgba(255, 255, 255, 0.55) 100%
-        ),
-        radial-gradient(circle at 8% 10%, rgba(255, 255, 255, 0.5), transparent 50%),
-        radial-gradient(circle at 92% 90%, rgba(247, 201, 230, 0.3), transparent 55%),
-        linear-gradient(
-          135deg,
-          rgba(255, 255, 255, 0.1),
-          rgba(255, 255, 255, 0.02) 55%,
-          rgba(209, 181, 225, 0.1)
-        );
-      box-shadow: inset 0 0 0 2rpx rgba(255, 255, 255, 0.6),
-        inset 0 3rpx 4rpx rgba(255, 255, 255, 0.85),
-        inset 3rpx 0 5rpx rgba(255, 255, 255, 0.5),
-        inset 0 -3rpx 6rpx rgba(148, 106, 166, 0.2),
-        inset -3rpx 0 6rpx rgba(148, 106, 166, 0.16),
-        inset 2rpx 0 4rpx rgba(209, 181, 225, 0.22),
-        inset -2rpx 0 4rpx rgba(247, 201, 230, 0.26),
-        inset 0 0 12rpx rgba(255, 255, 255, 0.32),
-        inset 0 0 34rpx rgba(255, 255, 255, 0.14);
-      outline-color: rgba(209, 181, 225, 0.3);
+    /* 底层垫纸：向右下偏移露出一条边，做出「两张纸叠在一起」的厚度层次 */
+    &::before {
+      content: "";
+      position: absolute;
+      inset: 4rpx -6rpx -8rpx 6rpx;
+      border-radius: 26rpx;
+      background: #cfeaf5; // 垫纸用清透天蓝，露出部分像纸的侧切厚重影
+      z-index: -1;
+      pointer-events: none;
+    }
+    /* 右上折角：折纸翻起的一小块三角（面纸折起露出底层色 + 折痕阴影） */
+    &::after {
+      content: "";
+      position: absolute;
+      top: 0;
+      right: 0;
+      width: 0;
+      height: 0;
+      border-style: solid;
+      border-width: 0 26rpx 26rpx 0;
+      border-color: transparent #bfe2f2 transparent transparent; // 折角背面色：淡天蓝
+      z-index: 2;
+      pointer-events: none;
+      filter: drop-shadow(-2rpx 2rpx 2rpx rgba(56, 132, 168, 0.16)); // 折角投影
     }
 
+    /* 纸面纹理 + 顶面受光：斜向纤维细纹 + 极淡噪点 + 顶部高光，营造手工纸质感 */
+    background-image: repeating-linear-gradient(
+        45deg,
+        rgba(80, 160, 190, 0.03) 0,
+        rgba(80, 160, 190, 0.03) 1rpx,
+        transparent 1rpx,
+        transparent 5rpx
+      ),
+      linear-gradient(160deg, rgba(255, 255, 255, 0.78) 0%, rgba(255, 255, 255, 0) 46%);
+    /* 层间立体：底座实心色(纸厚) + 边缘阴影(层间遮挡) + 内高光(纸面受光) */
+    box-shadow: inset 0 2rpx 0 rgba(255, 255, 255, 0.98),
+      inset 0 0 0 1rpx rgba(130, 200, 225, 0.28),
+      inset 0 -8rpx 12rpx -8rpx rgba(70, 140, 175, 0.14), 0 4rpx 0 #d6eef8,
+      // 纸厚第 1 层切面
+      0 8rpx 0 #c4e4f2,
+      // 纸厚第 2 层切面
+      0 12rpx 18rpx rgba(60, 135, 175, 0.14); // 整片纸投影
+
+    /* 三张 HUD 卡：只显示各自的 CDN 背景图，其余装饰/文字/投影全部去掉。
+       文字用 visibility:hidden（保留占位撑住卡片高度，背景图才能 cover 铺满）；
+       垫纸/折角/进度条/气泡是绝对定位，用 display:none 不影响高度。 */
+    &--amount,
+    &--gauge {
+      background-color: transparent;
+      background-size: cover;
+      background-position: center;
+      background-repeat: no-repeat;
+      box-shadow: none;
+
+      &::before,
+      &::after {
+        display: none;
+      }
+      .mini-fill,
+      .amount-tip {
+        display: none;
+      }
+      // 恢复文字：深蓝 + 白描边，浮在插画背景上清晰可读
+      .mini-label,
+      .mini-name,
+      .mini-sub,
+      .mini-sub-seg {
+        color: #2c6178;
+        text-shadow: 0 1rpx 3rpx rgba(255, 255, 255, 0.95);
+      }
+      .mini-amount,
+      .mini-pct {
+        color: #14475e;
+        text-shadow: 0 2rpx 6rpx rgba(255, 255, 255, 0.98);
+      }
+    }
+
+    // 金额卡：PNG 白底改半透明，透出底下页面背景（文字不跟着透明）
+    // 用原生 image 铺底并设 opacity，避免整卡 opacity 把文字也冲淡
+    &--amount {
+      background-image: none; // 去掉卡片自身的 PNG / 纸纹背景
+      .amount-bg {
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: 100%;
+        height: 100%;
+        border-radius: 26rpx;
+        opacity: 0.5; // 半透明，透出底下页面背景
+        z-index: 0;
+        pointer-events: none;
+      }
+      // 文字浮在半透明插画之上，保持清晰不透明
+      .mini-label,
+      .mini-amount {
+        position: relative;
+        z-index: 1;
+      }
+    }
+
+    // 超支：金额与百分比转红（保留功能语义，仅去装饰）
     &.is-over {
-      outline-color: rgba(255, 107, 107, 0.3);
       .mini-amount,
       .mini-pct {
         color: $over;
@@ -1037,15 +1068,17 @@ const goAddRecord = () => {
     }
   }
 
-  /* 横向填充层：宽度 = 进度百分比，从左往右铺满卡片 */
+  /* 横向填充层：一条叠在纸卡上的染色纸带，宽度 = 进度百分比。
+     右侧切边 + 下方厚度阴影做出「纸带压在纸面上」的层叠感 */
   .mini-fill {
     position: absolute;
     left: 0;
     top: 0;
     bottom: 0;
     z-index: 0;
-    border-radius: 26rpx;
-    opacity: 0.62; // 太低会让浅蓝渐变几乎看不见
+    border-radius: 26rpx 6rpx 6rpx 26rpx; // 左端贴合卡片大圆角，右端为裁切纸边
+    box-shadow: inset 0 2rpx 0 rgba(255, 255, 255, 0.5),
+      inset 0 -3rpx 4rpx -2rpx rgba(40, 70, 68, 0.18), 2rpx 0 0 rgba(255, 255, 255, 0.35);
     transition: width 0.8s cubic-bezier(0.34, 1.2, 0.64, 1);
   }
   /* 未设限额：填充循环跑动 */
@@ -1128,7 +1161,7 @@ const goAddRecord = () => {
     }
   }
 
-  /* 气泡：向下弹到动画区域，避开卡片顶部被裁 */
+  /* 气泡：向下弹到动画区，做成一张浅绿手工纸标签（切角 + 纸厚 + 折痕 + 投影），无玻璃模糊 */
   .amount-tip {
     position: absolute;
     left: 0;
@@ -1136,20 +1169,37 @@ const goAddRecord = () => {
     margin-top: 12rpx;
     z-index: 30;
     padding: 12rpx 22rpx;
-    border-radius: 18rpx;
+    border-radius: 16rpx;
     display: inline-flex;
     align-items: center;
-    background: rgba(245, 255, 247, 0.92);
+    background: #e8f9f2;
+    background-image: repeating-linear-gradient(
+      45deg,
+      rgba(60, 180, 140, 0.04) 0,
+      rgba(60, 180, 140, 0.04) 1rpx,
+      transparent 1rpx,
+      transparent 5rpx
+    );
     animation: tip-pop-kf 0.3s cubic-bezier(0.22, 1, 0.36, 1);
-    border: 2rpx solid rgba(140, 233, 155, 0.7);
-    box-shadow: 0 0 16rpx rgba(140, 233, 155, 0.35);
-    backdrop-filter: blur(12px) saturate(160%);
-    -webkit-backdrop-filter: blur(12px) saturate(160%);
+    border: 1rpx solid rgba(120, 210, 175, 0.5);
+    box-shadow: inset 0 2rpx 0 rgba(255, 255, 255, 0.95), 0 3rpx 0 #c6efe0,
+      0 8rpx 14rpx rgba(50, 160, 125, 0.16);
+    &::after {
+      // 左上折角
+      content: "";
+      position: absolute;
+      top: 0;
+      left: 0;
+      border-style: solid;
+      border-width: 16rpx 16rpx 0 0;
+      border-color: #cdf2e4 transparent transparent transparent;
+      filter: drop-shadow(2rpx 2rpx 1rpx rgba(50, 160, 125, 0.15));
+    }
 
     &-value {
       font-size: 30rpx;
       font-weight: 900;
-      color: var(--g7);
+      color: #2f946f;
       letter-spacing: -1rpx;
       word-break: break-all;
       white-space: nowrap;

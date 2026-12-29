@@ -261,7 +261,7 @@ const {
           >
           <view style="display: flex; align-items: center; gap: 4rpx" @click="goAssetMgr">
             <text style="font-size: 24rpx; color: var(--ink3)">管理</text>
-            <text style="color: var(--ink4); font-size: 28rpx">›</text>
+            <text class="asset-go-arrow" style="color: var(--ink4); font-size: 28rpx">›</text>
           </view>
         </view>
 

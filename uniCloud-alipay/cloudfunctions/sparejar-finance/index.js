@@ -121,6 +121,9 @@ exports.main = async (event, context) => {
         }
         return ok(await dbApi.reorderCategories(userId, data.type, data.ordered_ids))
 
+      case 'cleanupDuplicateCategories':
+        return ok(await dbApi.cleanupDuplicateCategories(userId))
+
       case 'updateSettings':
         if (!data || typeof data !== 'object') return fail('patch is required')
         return ok(await dbApi.updateUserSettings(userId, data))

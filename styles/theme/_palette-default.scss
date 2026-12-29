@@ -1,88 +1,10 @@
 /**
- * 余钱罐默认主题色板（Kigen malachite 色阶 · 第二套）
- * 换肤：复制本文件为 _palette-xxx.scss，改色值后在 _skins.scss 注册即可
+ * 主题色板 —— 已统一到 uni.scss（唯一来源）
  *
- * gN ↔ malachite-N 映射：
- *  g0    = malachite-50  #f5fff7
- *  g1    = malachite-100 #f1fff3
- *  g2    = malachite-200 #ebfded
- *  g2-0  = malachite-300 #e5f9e7  （g2~g3 之间的过渡档）
- *  g2-1  = malachite-400 #c6fbce  （g2~g3 之间的过渡档）
- *  g3    = malachite-500 #acf5b7
- *  g4    = malachite-600 #8ae99b
- *  g5    = malachite-700 #25cc5d  （品牌主色）
+ * 本项目所有 $sj-* 变量（g0~g10 / ink / p / y / b / pu / r / 语义色等）
+ * 现统一定义在 uni.scss，由 uni-app 自动注入到每个 scss 文件，无需 import。
+ * 本文件保留仅为兼容历史 @import './theme/palette-default.scss' 的引用，
+ * 不再重复定义任何变量——避免双份色板导致「改一处不生效」的坑。
+ *
+ * 改主题色：只改 uni.scss 顶部对应变量即可，全站生效。
  */
-
-/* 品牌天空清透蓝阶（与 uni.scss 同步 · 主蓝 #22A9F0，冷白浅阶、无深靛蓝） */
-$sj-g0: #F7FCFF !default;   // 最浅背景，接近白但带冷蓝
-$sj-g1: #EDF7FF !default;   // 卡片、弹窗底色，明亮清透
-$sj-g2: #D6F0FF !default;   // 浅分割线、玻璃描边
-$sj-g2-0: #BAE6FF !default; // 输入框底色、弱悬浮态
-$sj-g2-1: #7DD3FC !default; // 品牌基准色，装饰/渐变/次级边框
-$sj-g3: #74D0FF !default;   // 中等强调、次要按钮底色
-$sj-g4: #45BEFF !default;   // 主按钮悬浮态 hover
-$sj-g5: #22A9F0 !default;   // 主操作按钮色（清透亮青蓝）
-$sj-g6: #1C90D6 !default;   // 主按钮按下态 active（仍亮，不再发暗）
-$sj-g7: #1878B8 !default;   // 深色链接、强强调文字
-$sj-g8: #12639B !default;   // 最深品牌色（亮青蓝系，不再压近黑）
-$sj-g9: #75B8FA !default;   // 辅助亮蓝（与 uni.scss 同步；_mixins.scss 的 --g9 需要此变量）
-$sj-g10: #5297EB !default;  // 自定义亮蓝（与 uni.scss 同步）
-
-/* 品牌紫阶（purple 色阶 · 与 malachite 同结构，用于次级主题/渐变） */
-$sj-pu0: #faf7ff !default;  // purple-50
-$sj-pu1: #f4eeff !default;  // purple-100
-$sj-pu2: #ede4ff !default;  // purple-200
-$sj-pu2-0: #e0d2ff !default; // purple-300（过渡档）
-$sj-pu2-1: #cbb6ff !default; // purple-400（过渡档）
-$sj-pu3: #b794f6 !default;  // purple-500
-$sj-pu4: #9a78f0 !default;  // purple-600
-$sj-pu5: #7c6cf8 !default;  // purple-700（主色）
-$sj-pu6: #6a55e6 !default;  // purple-800
-$sj-pu7: #523bb8 !default;  // purple-900
-$sj-pu8: #2e1c66 !default;  // purple-950
-
-/* 品牌黄阶（amber 色阶 · 与 malachite 同结构，用于次级主题/渐变） */
-$sj-y0: #fffdf2 !default;   // amber-50
-$sj-y1: #fffae0 !default;   // amber-100
-$sj-y2: #fff4cc !default;   // amber-200
-$sj-y2-0: #ffecaa !default;  // amber-300（过渡档）
-$sj-y2-1: #ffe08a !default;  // amber-400（过渡档）
-$sj-y3: #fcd34d !default;   // amber-500
-$sj-y4: #fbbf24 !default;   // amber-600
-$sj-y5: #f59e0b !default;   // amber-700（主色）
-$sj-y6: #d97706 !default;   // amber-800
-$sj-y7: #b45309 !default;   // amber-900
-$sj-y8: #78350f !default;   // amber-950
-
-/* 文字（冷蓝灰调，与 uni.scss 同步） */
-$sj-ink: #101c26 !default;
-$sj-ink2: #36475a !default;
-$sj-ink3: #64788c !default;
-$sj-ink4: #8da3b8 !default;
-
-/* 语义色 */
-$sj-red: #ff6b6b !default;
-$sj-red-bg: rgba(255, 107, 107, 0.1) !default;
-$sj-amber: #f59e0b !default;
-$sj-amber-bg: rgba(245, 158, 11, 0.1) !default;
-
-/* 极光 / 背景辅助色（与天空清透蓝阶同步） */
-$sj-aurora-top: #7DD3FC !default;   // g2-1 蓝
-$sj-aurora-halo: #74D0FF !default;  // g3 蓝
-$sj-blob-light: #45BEFF !default;   // g4 蓝
-
-/* 品牌主色（用于 rgba($sj-brand, 0.x)） */
-$sj-brand: $sj-g5 !default;
-
-/* 品牌 RGB 字符串（仅用于 CSS 变量 --brand-rgb，勿用于 Sass rgba()） */
-$sj-brand-rgb: 34, 169, 240 !default;
-
-/* 字体与圆角 */
-$sj-font-family: 'Inter', -apple-system, 'PingFang SC', 'Helvetica Neue', sans-serif !default;
-$sj-radius-xl: 20px !default;
-$sj-radius-lg: 16px !default;
-$sj-radius-md: 14px !default;
-$sj-radius-pill: 999px !default;
-
-/* 阴影 */
-$sj-shadow-light: 0 2rpx 12rpx 0 rgba(0, 0, 0, 0.1) !default; // 通用浅色阴影

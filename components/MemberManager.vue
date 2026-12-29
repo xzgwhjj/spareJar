@@ -129,7 +129,7 @@ import {
   unlinkMember,
 } from "@/api/sparejar.js";
 import { state } from "@/stores/core/state.js";
-import { cdn, createCloudImageResolver } from "@/utils/cdn.js";
+import { createCloudImageResolver, DEFAULT_AVATAR, resolveAvatar } from "@/utils/cdn.js";
 import { deleteMemberAvatar } from "@/utils/cloudFile.js";
 
 const RELATIONS = [
@@ -195,11 +195,11 @@ export default {
       return u.avatar_url || "";
     },
     defaultAvatar() {
-      return cdn("/app_static/images/icon_goal_flat.png");
+      return DEFAULT_AVATAR;
     },
-    // 表单头像显示地址：cloud:// 解析为临时 URL，本地路径/普通 URL 原样返回
+    // 表单头像显示地址：cloud:// 解析为临时 URL，空值/旧默认图回退全站默认图
     avatarDisplay() {
-      return this.cloud.display(this.form.avatar);
+      return resolveAvatar(this.form.avatar, this.cloud.display);
     },
   },
   methods: {
@@ -246,9 +246,9 @@ export default {
     },
     avatarSrc(m) {
       if (m.is_self) {
-        return this.cloud.display(this.selfAvatar || this.defaultAvatar);
+        return resolveAvatar(this.selfAvatar, this.cloud.display);
       }
-      return this.cloud.display(m.avatar_url || "");
+      return resolveAvatar(m.avatar_url, this.cloud.display);
     },
     onRelationChange(e) {
       const i = Number(e.detail.value);

@@ -88,64 +88,63 @@
       </view>
     </view>
     <!-- 芯片转出弹窗 -->
-    <view v-if="chipModal" class="chip-mask" @tap="closeChipModal">
-      <view class="chip-sheet" @tap.stop>
-        <view class="chip-sheet-head">
-          <text class="chip-sheet-title">{{ chipModalTitle }}</text>
-          <text class="chip-sheet-close" @tap="closeChipModal">✕</text>
+    <BottomSheetModal :show="!!chipModal" :title="chipModalTitle" @close="closeChipModal">
+      <view v-if="chipModal === 'wish'" class="chip-wish-list">
+        <view
+          v-for="w in chipWishes"
+          :key="w._id"
+          class="chip-wish-item"
+          :class="{ active: chipWishId === w._id }"
+          @tap="chipWishId = w._id"
+        >
+          <text>{{ w.name }}</text>
+          <text class="chip-wish-sub">已存 ¥{{ formatFen(w.saved_amount || 0) }}</text>
         </view>
-
-        <view v-if="chipModal === 'wish'" class="chip-wish-list">
-          <view
-            v-for="w in chipWishes"
-            :key="w._id"
-            class="chip-wish-item"
-            :class="{ active: chipWishId === w._id }"
-            @tap="chipWishId = w._id"
-          >
-            <text>{{ w.name }}</text>
-            <text class="chip-wish-sub">已存 ¥{{ formatFen(w.saved_amount || 0) }}</text>
-          </view>
-          <view v-if="!chipWishes.length" class="chip-empty"
-            >暂无心愿，请先到心愿页创建</view
-          >
+        <view v-if="!chipWishes.length" class="chip-empty">
+          <image class="chip-empty-img" :src="EMPTY_WISH_IMG" mode="aspectFit" />
+          <text class="chip-empty-text">暂无心愿，请先到心愿页创建</text>
         </view>
+      </view>
 
-        <view class="chip-amount-block">
-          <view class="chip-amount-head">
-            <text class="chip-amount-label">转出金额</text>
-            <text class="chip-quick" @tap="setChipMax()">全部</text>
-          </view>
-          <view class="chip-amount-row">
-            <text class="chip-cny">¥</text>
-            <input
-              :key="chipInputKey"
-              class="chip-input"
-              type="digit"
-              :value="chipAmountInput"
-              :focus="chipInputFocus"
-              :cursor="chipInputCursor"
-              @input="onChipAmountInput"
-              @blur="onChipInputBlur"
-              placeholder="0.00"
-            />
-            <text class="chip-max">/ 最多 ¥{{ formatFen(chipMaxFen) }}</text>
-          </view>
-          <slider
-            :key="chipSliderKey"
-            class="chip-slider"
-            :value="chipAmountYuan"
-            :min="0"
-            :max="chipMaxYuan"
-            :step="1"
-            activeColor="#25cc5d"
-            backgroundColor="rgba(194,242,200,0.3)"
-            blockColor="#25cc5d"
-            @changing="onChipSliderChanging"
-            @change="onChipSlider"
+      <view
+        class="chip-amount-block"
+        :class="{ 'chip-amount-block--with-list': chipModal === 'wish' }"
+      >
+        <view class="chip-amount-head">
+          <text class="chip-amount-label">转出金额</text>
+          <text class="chip-quick" @tap="setChipMax()">全部</text>
+        </view>
+        <view class="chip-amount-row">
+          <text class="chip-cny">¥</text>
+          <input
+            :key="chipInputKey"
+            class="chip-input"
+            type="digit"
+            :value="chipAmountInput"
+            :focus="chipInputFocus"
+            :cursor="chipInputCursor"
+            @input="onChipAmountInput"
+            @blur="onChipInputBlur"
+            placeholder="0.00"
           />
+          <text class="chip-max">/ 最多 ¥{{ formatFen(chipMaxFen) }}</text>
         </view>
+        <slider
+          :key="chipSliderKey"
+          class="chip-slider"
+          :value="chipAmountYuan"
+          :min="0"
+          :max="chipMaxYuan"
+          :step="1"
+          activeColor="#43aef6"
+          backgroundColor="rgba(217,245,255,0.6)"
+          blockColor="#94d5fd"
+          @changing="onChipSliderChanging"
+          @change="onChipSlider"
+        />
+      </view>
 
+      <template #footer>
         <view
           class="chip-confirm"
           :class="{ loading: chipTransferring }"
@@ -153,20 +152,24 @@
         >
           <text>{{ chipTransferring ? "处理中…" : "确认转出" }}</text>
         </view>
-      </view>
-    </view>
+      </template>
+    </BottomSheetModal>
   </view>
 </template>
 
 <script setup>
 import { useUserStore } from "@/stores/user.js";
 import { cdn } from "@/utils/cdn.js";
+import BottomSheetModal from "@/components/BottomSheetModal.vue";
 import { formatFen } from "@/utils/money.js";
 import { todayDateKey } from "@/utils/date.js";
 import { computed, ref, onMounted, onUnmounted, watch } from "vue";
 
 // 液态玻璃下层背景装饰图（右上方位），与按钮图标同走 CDN
-const BODY_DECO_IMG = cdn("/app_static/images/bg_balance_deco.png");
+const BODY_DECO_IMG = cdn("/app_static/images/icon_wish_savings_paper.png");
+// 心愿空态占位图
+// 心愿空态占位图；换图后改版本号强制破缓存
+const EMPTY_WISH_IMG = cdn("/app_static/images/icon_empty_wish.png?v=20261219");
 
 const {
   pendingSurplusFen,
@@ -607,8 +610,7 @@ $radius-card: 48rpx;
     height: 6rpx;
     border-radius: 3rpx;
     background: transparent;
-    transition: width 0.22s cubic-bezier(0.4, 0, 0.2, 1),
-      background 0.22s;
+    transition: width 0.22s cubic-bezier(0.4, 0, 0.2, 1), background 0.22s;
   }
   &.chosen .surplus-tab-indicator {
     width: 32rpx;
@@ -677,15 +679,15 @@ $radius-card: 48rpx;
    top ≈ tab 行高(88rpx) - 玻璃上移(24rpx)，即玻璃顶边位置 */
 .surplus-body-deco {
   position: absolute;
-  top: 100rpx;
-  right: 20rpx;
+  top: 120rpx;
+  right: 40rpx;
   width: 220rpx;
   z-index: 1;
   pointer-events: none;
-  /* 清透清新：保留蓝色色相（不再降饱和洗成灰白）、大幅提亮、压低不透明度，
-     透出「淡而鲜亮」的天蓝水波——既不灰白也不浓暗 */
-  filter: saturate(0.9) brightness(1.2);
-  opacity: 0.4;
+  /* 体现插画本色：brightness 保持 1 不过曝，saturate 提到 1.35 让蓝星/金色更鲜明；
+     opacity 拉满到 1 让本色完全透出，靠玻璃层降白雾保持清透不刺眼 */
+  filter: saturate(1.35) brightness(1);
+  opacity: 1;
 }
 
 /* 玻璃整圈彩色亮边：SVG 圆角矩形 + 105° 线性渐变描边（暖橙↔蓝，
@@ -739,8 +741,8 @@ $radius-card: 48rpx;
     border-radius: 40rpx;
     z-index: 0;
     pointer-events: none;
-    backdrop-filter: blur(6rpx) brightness(1.05);
-    -webkit-backdrop-filter: blur(6rpx) brightness(1.05);
+    backdrop-filter: blur(6rpx);
+    -webkit-backdrop-filter: blur(6rpx);
     /* 中心挖空：外圈约 14rpx 的环带显示滤镜结果，宽度过大边缘会发闷 */
     -webkit-mask: radial-gradient(
       ellipse at 50% 50%,
@@ -757,42 +759,40 @@ $radius-card: 48rpx;
     /* 1 扫光（唯一会动的一层） */ linear-gradient(
       105deg,
       transparent 42%,
-      rgba(255, 255, 255, 0.22) 50%,
+      rgba(255, 255, 255, 0.14) 50%,
       transparent 58%
     ),
     /* 2 透镜边缘折射环：中心全透 → 边缘亮带，模拟越靠边像素被「推」得越远。
-       矩形用椭圆渐变会沿圆角自然收边，中间保持清晰不遮挡底层 */
+       矩形用椭圆渐变会沿圆角自然收边，中心保持大范围全透让插画本色透上来 */
       radial-gradient(
         ellipse at 50% 50%,
-        transparent 55%,
-        rgba(255, 255, 255, 0.08) 72%,
-        rgba(255, 255, 255, 0.4) 87%,
-        rgba(255, 255, 255, 0.45) 93%,
-        rgba(255, 255, 255, 0.5) 97%,
-        rgba(255, 255, 255, 0.55) 100%
+        transparent 70%,
+        rgba(255, 255, 255, 0.03) 86%,
+        rgba(255, 255, 255, 0.12) 94%,
+        rgba(255, 255, 255, 0.18) 100%
       ),
-    /* 3 左上镜面高光斑：TopBar 同款参数 */
-      radial-gradient(circle at 8% 20%, rgba(255, 255, 255, 0.42), transparent 34%),
-    /* 4 右上淡蓝 tint 斑：TopBar 同款，与底层柔蓝水波呼应 */
-      radial-gradient(circle at 92% 8%, rgba(116, 208, 255, 0.1), transparent 46%),
-    /* 5 玻璃底色：TopBar 同款，极淡奶油顶光向下渐隐到全透 */
-      linear-gradient(180deg, rgba(237, 247, 255, 0.14), rgba(255, 255, 255, 0) 100%);
+    /* 3 左上镜面高光斑：压到极淡，避免白雾盖住底图 */
+      radial-gradient(circle at 8% 20%, rgba(255, 255, 255, 0.14), transparent 34%),
+    /* 4 右上淡蓝 tint 斑：收敛，避免给底图染色 */
+      radial-gradient(circle at 92% 8%, rgba(116, 208, 255, 0.05), transparent 46%),
+    /* 5 玻璃底色：极淡顶光向下渐隐到全透 */
+      linear-gradient(180deg, rgba(237, 247, 255, 0.07), rgba(255, 255, 255, 0) 100%);
   background-size: 320% 100%, 100% 100%, 100% 100%, 100% 100%, 100% 100%;
   background-position: 220% 0, 0 0, 0 0, 0 0, 0 0;
   background-repeat: no-repeat, no-repeat, no-repeat, no-repeat, no-repeat;
   animation: body-glass-sweep 8s ease-in-out infinite;
   /* TopBar 同款：blur 2rpx 极轻散射 + 轻增饱和（saturate 收敛到 125%，
      避免把底层柔蓝水波放大回浓蓝）+ 微提亮 */
-  backdrop-filter: blur(2rpx) saturate(125%) brightness(1.02);
-  -webkit-backdrop-filter: blur(2rpx) saturate(125%) brightness(1.02);
+  backdrop-filter: blur(2rpx) saturate(105%);
+  -webkit-backdrop-filter: blur(2rpx) saturate(105%);
   /* 不用整圈 border + 外发光：它们沿整个矩形绘制，缺口处白块盖不到外侧，
      会在右下角勾出「矩形线条」；全部改用 inset 内阴影表现玻璃边缘 */
   border: 0;
   /* TopBar 同款细抛光棱：顶/左右细亮边 + 顶部大亮斑，无整圈粗白线 */
-  box-shadow: inset 0 2rpx 3rpx rgba(255, 255, 255, 0.55),
-    inset 3rpx 0 6rpx rgba(125, 211, 252, 0.14),
-    inset -3rpx 0 6rpx rgba(186, 230, 253, 0.12),
-    inset 0 10rpx 18rpx -10rpx rgba(255, 255, 255, 0.26);
+  box-shadow: inset 0 2rpx 3rpx rgba(255, 255, 255, 0.4),
+    inset 3rpx 0 6rpx rgba(125, 211, 252, 0.1),
+    inset -3rpx 0 6rpx rgba(186, 230, 253, 0.08),
+    inset 0 10rpx 18rpx -10rpx rgba(255, 255, 255, 0.18);
 
   /* 右下角卡口主体：白色块贴齐卡片右边与底边；左上、左下都给大圆弧。
      左下角的玻璃凸弧由 .notch-corner--lb 负责（与白块同步 skew，见其注释） */
@@ -948,50 +948,14 @@ $radius-card: 48rpx;
   }
 }
 
-/* 芯片转出弹窗 */
-.chip-mask {
-  position: fixed;
-  left: 0;
-  right: 0;
-  top: 0;
-  bottom: 0;
-  background: rgba(15, 28, 20, 0.4);
-  z-index: 999;
-  display: flex;
-  align-items: flex-end;
-  justify-content: center;
-}
-.chip-sheet {
-  width: 100%;
-  max-height: 80vh;
-  background: #fff;
-  border-radius: 48rpx 48rpx 0 0;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-}
-.chip-sheet-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 36rpx 48rpx 28rpx;
-  border-bottom: 2rpx solid rgba(15, 28, 20, 0.06);
-}
-.chip-sheet-title {
-  font-size: 30rpx;
-  font-weight: 800;
-  color: #0f1c14;
-}
-.chip-sheet-close {
-  font-size: 32rpx;
-  color: #9bb8a8;
-  padding: 8rpx 16rpx;
-  cursor: pointer;
-}
+/* 芯片转出弹窗：骨架（遮罩/底部弹出/标题背景图/居中标题/关闭按钮）已抽到
+   components/BottomSheetModal.vue，这里只保留业务内容样式 */
 .chip-wish-list {
+  position: relative;
+  z-index: 1;
   max-height: 200rpx;
   overflow-y: auto;
-  padding: 20rpx 40rpx;
+  padding: 0; // 左右/顶部间距由组件 body 统一提供（48rpx / 64rpx）
 }
 .chip-wish-item {
   display: flex;
@@ -1002,25 +966,41 @@ $radius-card: 48rpx;
   cursor: pointer;
   font-size: 28rpx;
   font-weight: 600;
-  color: #3a5244;
+  color: #3d4c6e;
 }
 .chip-wish-item.active {
-  background: rgba(37, 204, 93, 0.1);
-  color: #25cc5d;
+  background: rgba(105, 190, 254, 0.14);
+  color: #43aef6;
 }
 .chip-wish-sub {
   font-size: 22rpx;
-  color: #9bb8a8;
+  color: #9fadc8;
 }
 .chip-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16rpx;
+  padding: 24rpx 0 32rpx;
+}
+.chip-empty-img {
+  width: 180rpx;
+  height: 133rpx; // 400:295 比例
+}
+.chip-empty-text {
   text-align: center;
-  padding: 40rpx 0;
   font-size: 26rpx;
-  color: #9bb8a8;
+  color: #9fadc8;
 }
 .chip-amount-block {
-  padding: 32rpx 48rpx 0;
-  border-top: 2rpx solid rgba(15, 28, 20, 0.06);
+  position: relative;
+  z-index: 1;
+  padding: 0; // 左右 48rpx 由组件 body 统一提供
+  // 默认无顶部间距（存款池等场景上方没有列表）
+  // 仅心愿场景上方有列表/空态时拉开间隙
+  &.chip-amount-block--with-list {
+    margin-top: 32rpx;
+  }
 }
 .chip-amount-head {
   display: flex;
@@ -1031,15 +1011,15 @@ $radius-card: 48rpx;
 .chip-amount-label {
   font-size: 26rpx;
   font-weight: 700;
-  color: #3a5244;
+  color: #3d4c6e;
 }
 .chip-quick {
   font-size: 24rpx;
   font-weight: 700;
-  color: #25cc5d;
+  color: #43aef6;
   padding: 8rpx 28rpx;
   border-radius: 999rpx;
-  background: rgba(37, 204, 93, 0.1);
+  background: rgba(105, 190, 254, 0.14);
   cursor: pointer;
 }
 .chip-amount-row {
@@ -1050,28 +1030,30 @@ $radius-card: 48rpx;
 .chip-cny {
   font-size: 44rpx;
   font-weight: 800;
-  color: #0f1c14;
+  color: #1c2436;
 }
 .chip-input {
   flex: 1;
   font-size: 56rpx;
   font-weight: 900;
-  color: #0f1c14;
+  color: #1c2436;
   border: none;
   background: transparent;
 }
 .chip-max {
   font-size: 24rpx;
-  color: #9bb8a8;
+  color: #9fadc8;
 }
 .chip-slider {
   margin: 20rpx 0 8rpx;
 }
 .chip-confirm {
+  position: relative;
+  z-index: 1;
   margin: 48rpx 48rpx calc(env(safe-area-inset-bottom) + 24rpx);
   padding: 26rpx;
   border-radius: 32rpx;
-  background: linear-gradient(135deg, #4fd974, #25cc5d);
+  background: linear-gradient(135deg, var(--g4), var(--g6));
   text-align: center;
   color: #fff;
   font-size: 28rpx;
